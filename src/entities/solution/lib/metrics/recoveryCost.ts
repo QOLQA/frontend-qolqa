@@ -76,21 +76,38 @@ function getTotalNestedTables(nodes: Node<TableData>[]): number {
 }
 
 /**
- * Pure function to calculate recovery cost without caching
+ * Recovery cost formula when the access pattern is already known.
+ *
+ * Split out of `calculateRecoveryCostPure` so a one-pass caller (e.g.
+ * `calculateMetricsSummary`) can reuse an access pattern it already computed
+ * instead of recomputing it here (see
+ * odd/tasks/optimize-metrics-calculation.md, L5/L14).
  */
-export function calculateRecoveryCostPure(
+export function calculateRecoveryCostFromAccessPattern(
 	nodes: Node<TableData>[],
-	edges: Edge[]
+	accessPattern: number
 ): number {
 	const totalAttributes = getTotalAttributes(nodes);
 	const totalNestedTables = getTotalNestedTables(nodes);
-	const accessPattern = calculateAccessPatternPure(nodes, edges || []);
 
 	const recoveryCost =
 		totalAttributes * 0.51 + totalNestedTables * 0.49 + accessPattern;
 
 	const roundedRecoveryCost = Math.round(recoveryCost * 100) / 100;
 	return parseFloat(roundedRecoveryCost.toFixed(2));
+}
+
+/**
+ * Pure function to calculate recovery cost without caching
+ */
+export function calculateRecoveryCostPure(
+	nodes: Node<TableData>[],
+	edges: Edge[]
+): number {
+	return calculateRecoveryCostFromAccessPattern(
+		nodes,
+		calculateAccessPatternPure(nodes, edges || [])
+	);
 }
 
 /**

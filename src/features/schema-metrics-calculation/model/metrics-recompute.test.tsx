@@ -35,9 +35,17 @@ import {
  * is wrapped in a counter. Spying on ESM namespace bindings does not work, and
  * the hook results are primitives / fresh arrays whose identity cannot prove a
  * recomputation.
+ *
+ * `useStatisticsSummary` computes access pattern, recovery cost and redundancy
+ * through the one-pass `calculateMetricsSummary` (T3), so that summary is the
+ * counted call for the three schema metrics and the individual functions stay
+ * at 0 there. Counting them anyway keeps the distinction explicit: a summary
+ * built from three separate calls would show up as 3 per-metric calls plus 0
+ * summaries.
  */
 
 const metricCalls = vi.hoisted(() => ({
+	calculateMetricsSummary: 0,
 	getAccessPattern: 0,
 	getRecoveryCost: 0,
 	getRedundancyMetrics: 0,
@@ -51,6 +59,13 @@ vi.mock("@fsd/entities/solution/lib/metrics", async (importOriginal) => {
 
 	return {
 		...actual,
+		calculateMetricsSummary: (
+			nodes: Node<TableData>[],
+			edges: Parameters<typeof actual.calculateMetricsSummary>[1]
+		) => {
+			metricCalls.calculateMetricsSummary += 1;
+			return actual.calculateMetricsSummary(nodes, edges);
+		},
 		getAccessPattern: (nodes: Node<TableData>[], edges: Parameters<
 			typeof actual.getAccessPattern
 		>[1]) => {
@@ -87,6 +102,7 @@ vi.mock("@fsd/entities/solution/lib/metrics", async (importOriginal) => {
 });
 
 type MetricCounts = {
+	calculateMetricsSummary: number;
 	getAccessPattern: number;
 	getRecoveryCost: number;
 	getRedundancyMetrics: number;
@@ -95,6 +111,7 @@ type MetricCounts = {
 };
 
 const NO_CALLS: MetricCounts = {
+	calculateMetricsSummary: 0,
 	getAccessPattern: 0,
 	getRecoveryCost: 0,
 	getRedundancyMetrics: 0,
@@ -102,16 +119,22 @@ const NO_CALLS: MetricCounts = {
 	calculateHandledQueries: 0,
 };
 
+/**
+ * A structural edit recomputes the three schema metrics once (one summary call)
+ * and each query metric once.
+ */
 const ONE_CALL_EACH: MetricCounts = {
-	getAccessPattern: 1,
-	getRecoveryCost: 1,
-	getRedundancyMetrics: 1,
+	calculateMetricsSummary: 1,
+	getAccessPattern: 0,
+	getRecoveryCost: 0,
+	getRedundancyMetrics: 0,
 	calculateHandledQueriesPercentage: 1,
 	calculateHandledQueries: 1,
 };
 
 /** Queries are not an input of the three schema metrics, so they stay at 0. */
 const QUERY_METRICS_ONLY: MetricCounts = {
+	calculateMetricsSummary: 0,
 	getAccessPattern: 0,
 	getRecoveryCost: 0,
 	getRedundancyMetrics: 0,
@@ -138,6 +161,8 @@ function snapshotCalls(): MetricCounts {
 
 function callsSince(snapshot: MetricCounts): MetricCounts {
 	return {
+		calculateMetricsSummary:
+			metricCalls.calculateMetricsSummary - snapshot.calculateMetricsSummary,
 		getAccessPattern: metricCalls.getAccessPattern - snapshot.getAccessPattern,
 		getRecoveryCost: metricCalls.getRecoveryCost - snapshot.getRecoveryCost,
 		getRedundancyMetrics:

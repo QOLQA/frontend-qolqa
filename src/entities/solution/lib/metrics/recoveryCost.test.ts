@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
 import type { Edge } from "@xyflow/react";
 import {
+	calculateRecoveryCostFromAccessPattern,
 	calculateRecoveryCostPure,
 	getRecoveryCost,
 } from "./recoveryCost";
+import { calculateAccessPatternPure } from "./accessPattern";
 import { createMockTableNode, createMockEdge, createMockTableData } from "./metrics.fixtures";
 
 describe("calculateRecoveryCostPure (RC)", () => {
@@ -97,6 +99,52 @@ describe("calculateRecoveryCostPure (RC)", () => {
 	it("división por cero no aplica en RC: nunca divide", () => {
 		const result = calculateRecoveryCostPure([], []);
 		expect(Number.isFinite(result)).toBe(true);
+	});
+});
+
+describe("calculateRecoveryCostFromAccessPattern (AP ya calculado)", () => {
+	it("usa el access pattern recibido en lugar de recalcularlo: 2*0.51 + 0 + 0.6 = 1.62", () => {
+		const nodes = [
+			createMockTableNode("users", {
+				columns: [
+					{ id: "c1", name: "id", type: "PRIMARY_KEY" },
+					{ id: "c2", name: "name", type: "VARCHAR" },
+				],
+			}),
+		];
+
+		expect(calculateRecoveryCostFromAccessPattern(nodes, 0.6)).toBeCloseTo(
+			1.62,
+			4
+		);
+	});
+
+	it("coincide con calculateRecoveryCostPure cuando recibe su access pattern", () => {
+		const nodes = [
+			createMockTableNode("orders", {
+				columns: [{ id: "c1", name: "order_id", type: "PRIMARY_KEY" }],
+				nestedTables: [
+					createMockTableData("order_items", {
+						columns: [
+							{ id: "c1", name: "product_id", type: "VARCHAR" },
+						],
+					}),
+				],
+			}),
+		];
+		const edges = [createMockEdge("orders", "orders")];
+		const accessPattern = calculateAccessPatternPure(nodes, edges);
+
+		expect(calculateRecoveryCostFromAccessPattern(nodes, accessPattern)).toBe(
+			calculateRecoveryCostPure(nodes, edges)
+		);
+		expect(
+			calculateRecoveryCostFromAccessPattern(nodes, accessPattern)
+		).toBeCloseTo(2 * 0.51 + 1 * 0.49 + accessPattern, 4);
+	});
+
+	it("grafo vacío con access pattern 0 devuelve 0", () => {
+		expect(calculateRecoveryCostFromAccessPattern([], 0)).toBe(0);
 	});
 });
 

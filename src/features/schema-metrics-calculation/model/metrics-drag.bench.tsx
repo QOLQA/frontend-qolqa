@@ -29,6 +29,7 @@ import {
  */
 
 const metricCalls = vi.hoisted(() => ({
+	calculateMetricsSummary: 0,
 	getAccessPattern: 0,
 	getRecoveryCost: 0,
 	getRedundancyMetrics: 0,
@@ -44,6 +45,10 @@ vi.mock("@fsd/entities/solution/lib/metrics", async (importOriginal) => {
 
 	return {
 		...actual,
+		calculateMetricsSummary: (nodes: Node<TableData>[], edges: Edge[]) => {
+			metricCalls.calculateMetricsSummary += 1;
+			return actual.calculateMetricsSummary(nodes, edges);
+		},
 		getAccessPattern: (nodes: Node<TableData>[], edges: Edge[]) => {
 			metricCalls.getAccessPattern += 1;
 			return actual.getAccessPattern(nodes, edges);
