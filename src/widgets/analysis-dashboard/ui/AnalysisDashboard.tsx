@@ -1,13 +1,19 @@
 "use client";
 
-import { useAnalysisChartData } from "@fsd/features/version-comparison";
+import {
+	useAnalysisChartData,
+	type AnalysisChartRows,
+} from "@fsd/features/version-comparison";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ComparativeTable } from "./ComparativeTable";
 import { ModelIntrinsicMetrics } from "./ModelIntrinsicMetrics";
 import { WorkloadDrivenMetric } from "./WorkloadDrivenMetric";
 
-export function AnalysisDashboard() {
+export function AnalysisDashboard({
+	metricsChartData: serverMetricsChartData,
+	completudeChartData: serverCompletudeChartData,
+}: AnalysisChartRows) {
 	const router = useRouter();
 	const {
 		metricsChartData,
@@ -15,7 +21,10 @@ export function AnalysisDashboard() {
 		filteredMetricsData,
 		filteredCompletudeData,
 		setSelectedSchemas,
-	} = useAnalysisChartData();
+	} = useAnalysisChartData({
+		metricsChartData: serverMetricsChartData,
+		completudeChartData: serverCompletudeChartData,
+	});
 
 	return (
 		<section className="flex flex-col h-full w-full items-center justify-center gap-10 bg-terciary-gray border border-gray dark:border-transparent rounded-xl p-4">
