@@ -16,7 +16,8 @@ interface AnalysisPageProps {
 		versions: VersionFrontend[];
 		last_version_saved: string;
 		metricsChartData: MetricChartRow[];
-		completudeChartData: CompletudeChartRow[];
+		/** `null` when the queries could not be read (T9, S8). */
+		completudeChartData: CompletudeChartRow[] | null;
 	};
 }
 

@@ -24,12 +24,16 @@ export function useAnalysisChartData(rows: AnalysisChartRows) {
 					selectedSchemas.includes(metric.schema),
 				);
 
-	const filteredCompletudeData: CompletudeChartRow[] =
-		selectedSchemas.length === 0
-			? completudeChartData
-			: completudeChartData.filter((row) =>
-					selectedSchemas.includes(row.schema),
-				);
+	// `null` means the loader could not read the queries: the completude is
+	// unavailable, not 0% (T9, S8).
+	const filteredCompletudeData: CompletudeChartRow[] | null =
+		completudeChartData === null
+			? null
+			: selectedSchemas.length === 0
+				? completudeChartData
+				: completudeChartData.filter((row) =>
+						selectedSchemas.includes(row.schema),
+					);
 
 	return {
 		metricsChartData,

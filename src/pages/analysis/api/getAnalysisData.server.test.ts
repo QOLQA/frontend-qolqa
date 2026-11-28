@@ -164,10 +164,45 @@ describe("getAnalysisData", () => {
 		expect(mockRedirect).toHaveBeenCalledWith("/login");
 	});
 
+	it("redirects to /projects when the queries read is forbidden", async () => {
+		mockGetSolutionQueriesRequest.mockRejectedValue(new Error("FORBIDDEN"));
+
+		await expect(getAnalysisData("solution-1")).rejects.toThrow(
+			"NEXT_REDIRECT:/projects",
+		);
+		expect(mockRedirect).toHaveBeenCalledWith("/projects");
+	});
+
 	it("rethrows an unrelated error instead of redirecting", async () => {
 		mockGetSolutionRequest.mockRejectedValue(new Error("ECONNRESET"));
 
 		await expect(getAnalysisData("solution-1")).rejects.toThrow("ECONNRESET");
 		expect(mockRedirect).not.toHaveBeenCalled();
+	});
+
+	it("resolves with the same metrics rows and no completude when the queries read fails", async () => {
+		const expected = await getAnalysisData("solution-1");
+
+		// El loader registra la lectura fallida en el servidor; no ensucia el log del test.
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => {});
+
+		mockGetSolutionQueriesRequest.mockRejectedValue(
+			new Error("Failed to fetch queries"),
+		);
+
+		const data = await getAnalysisData("solution-1");
+
+		// Las métricas no dependen de las consultas: se calculan igual.
+		expect(data.metricsChartData).toEqual(expected.metricsChartData);
+		expect(data.metricsChartData.map((row) => row.schema)).toEqual([
+			"Modelo A",
+		]);
+		// La completitud no se inventa (nada de 0%): queda explícitamente ausente.
+		expect(data.completudeChartData).toBeNull();
+		expect(mockRedirect).not.toHaveBeenCalled();
+
+		consoleError.mockRestore();
 	});
 });

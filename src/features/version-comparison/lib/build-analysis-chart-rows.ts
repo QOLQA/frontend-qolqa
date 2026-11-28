@@ -12,7 +12,11 @@ import type { CompletudeChartRow, MetricChartRow } from "../model/types";
 
 export type AnalysisChartRows = {
 	metricsChartData: MetricChartRow[];
-	completudeChartData: CompletudeChartRow[];
+	/**
+	 * `null` means the queries could not be read, so the completude was not
+	 * computed: an explicit absence, never a made-up 0% (T9, S8).
+	 */
+	completudeChartData: CompletudeChartRow[] | null;
 };
 
 type SubmodelGraph = {
@@ -76,6 +80,10 @@ function buildVersionGraphs(versions: VersionFrontend[]): VersionGraph[] {
  * solution: the three schema metrics per version and per submodel, and the
  * completude of the solution queries on those same graphs.
  *
+ * `queries === null` means the queries request failed: the metrics rows are
+ * still built (they do not depend on the queries) and the completude rows are
+ * omitted instead of reporting a false 0% (T9, S8).
+ *
  * Pure and server-importable on purpose (no `"use client"`, no hooks, no store
  * access): the analysis page loader runs it, and the dashboard hook only
  * filters the rows it receives (T5 in
@@ -83,7 +91,7 @@ function buildVersionGraphs(versions: VersionFrontend[]): VersionGraph[] {
  */
 export function buildAnalysisChartRows(
 	versions: VersionFrontend[],
-	queries: Query[],
+	queries: Query[] | null,
 ): AnalysisChartRows {
 	const versionData = buildVersionGraphs(versions);
 
@@ -111,6 +119,10 @@ export function buildAnalysisChartRows(
 					: undefined,
 		};
 	});
+
+	if (queries === null) {
+		return { metricsChartData, completudeChartData: null };
+	}
 
 	const completudeChartData: CompletudeChartRow[] = versionData.map((version) => ({
 		schema: version.schema_name,

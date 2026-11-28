@@ -162,7 +162,7 @@ describe("useAnalysisChartData with precomputed rows", () => {
 			"Modelo B",
 		]);
 		expect(
-			result.current.filteredCompletudeData.map((row) => row.schema),
+			result.current.filteredCompletudeData?.map((row) => row.schema),
 		).toEqual(["Modelo B"]);
 	});
 

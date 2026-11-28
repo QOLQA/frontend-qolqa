@@ -165,4 +165,23 @@ describe("useAnalysisChartData", () => {
 			"Modelo B",
 		]);
 	});
+
+	it("reports the completude as unavailable and keeps the metrics when the loader could not read the queries", () => {
+		const rows = buildAnalysisChartRows([wholeVersion, emptyVersion], null);
+		const { result } = renderHook(() => useAnalysisChartData(rows));
+
+		expect(result.current.completudeChartData).toBeNull();
+		expect(result.current.filteredCompletudeData).toBeNull();
+		expect(result.current.metricsChartData.map((row) => row.schema)).toEqual([
+			"Modelo A",
+			"Modelo B",
+		]);
+	});
+
+	it("keeps reporting the completude as available when the loader read the queries", () => {
+		const { result } = renderAnalysisChartData();
+
+		expect(result.current.completudeChartData).not.toBeNull();
+		expect(result.current.filteredCompletudeData).not.toBeNull();
+	});
 });

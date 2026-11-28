@@ -159,4 +159,20 @@ describe("buildAnalysisChartRows", () => {
 			completudeChartData: [],
 		});
 	});
+
+	it("omits the completude rows when the queries are unavailable", () => {
+		const withQueries = buildAnalysisChartRows(
+			[wholeVersion, emptyVersion],
+			queries,
+		);
+		const withoutQueries = buildAnalysisChartRows(
+			[wholeVersion, emptyVersion],
+			null,
+		);
+
+		// Las métricas del modelo no dependen de las consultas.
+		expect(withoutQueries.metricsChartData).toEqual(withQueries.metricsChartData);
+		// Un `null` explícito distingue "no se pudo leer" de "0% de consultas".
+		expect(withoutQueries.completudeChartData).toBeNull();
+	});
 });

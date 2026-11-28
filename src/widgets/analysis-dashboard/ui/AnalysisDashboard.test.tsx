@@ -126,4 +126,34 @@ describe("AnalysisDashboard", () => {
 			),
 		).toBeInTheDocument();
 	});
+
+	it("shows the completude notice and still renders the metrics when completude is unavailable", () => {
+		render(
+			<AnalysisDashboard
+				metricsChartData={rows.metricsChartData}
+				completudeChartData={null}
+			/>,
+		);
+
+		// Aviso traducido (EN por defecto) en lugar del gráfico de completitud.
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"Query completeness is unavailable right now.",
+		);
+		expect(screen.queryByTestId("completude-chart")).not.toBeInTheDocument();
+		// Las métricas siguen renderizándose tal cual las calculó el loader.
+		expect(screen.getByTestId("metrics-chart").dataset.schemas).toBe(
+			"Modelo A,Modelo B",
+		);
+		expect(screen.getByText("Modelo A")).toBeInTheDocument();
+		expect(screen.getByText("4.64")).toBeInTheDocument();
+		// Nada de datos falsos: la completitud no se muestra como un número.
+		expect(screen.queryByText("66.67")).not.toBeInTheDocument();
+	});
+
+	it("shows no completude notice when the loader returned the completude rows", () => {
+		render(<AnalysisDashboard {...rows} />);
+
+		expect(screen.queryByRole("status")).not.toBeInTheDocument();
+		expect(screen.getByTestId("completude-chart")).toBeInTheDocument();
+	});
 });

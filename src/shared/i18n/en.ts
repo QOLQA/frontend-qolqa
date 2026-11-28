@@ -440,6 +440,11 @@ export const en = {
     },
   },
 
+  // Analysis
+  analysis: {
+    completudeUnavailable: "Query completeness is unavailable right now.",
+  },
+
   errors: {
     somethingWentWrong: "Something went wrong. Please try again.",
   },
