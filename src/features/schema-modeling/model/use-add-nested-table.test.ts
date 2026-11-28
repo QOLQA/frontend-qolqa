@@ -41,7 +41,7 @@ describe("useAddNestedTable", () => {
 				nodeId: ROOT_ID,
 				submodelIndex: 0,
 				targetTableId,
-				nodes,
+				getNodes: () => nodes,
 				editNode,
 			}),
 		);

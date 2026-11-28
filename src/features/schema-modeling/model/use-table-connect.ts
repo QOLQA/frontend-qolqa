@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import type { Edge, Connection, Node } from "@xyflow/react";
 import type { TableData } from "@fsd/entities/solution";
+import type { GetNodes } from "./store-nodes";
 import {
 	buildGraph,
 	existsConnection,
@@ -10,7 +11,7 @@ import {
 } from "@fsd/entities/table/lib";
 
 interface UseTableConnectProps {
-	nodes: Node<TableData>[];
+	getNodes: GetNodes;
 	edges: Edge[];
 	editNode: (nodeId: string, newNode: Node<TableData>) => void;
 	addEdge?: (edge: Edge) => void;
@@ -19,7 +20,7 @@ interface UseTableConnectProps {
 }
 
 export const useTableConnect = ({
-	nodes,
+	getNodes,
 	edges,
 	editNode,
 	addEdge,
@@ -28,6 +29,7 @@ export const useTableConnect = ({
 }: UseTableConnectProps) => {
 	const handleConnect = useCallback(
 		(params: Connection) => {
+			const nodes = getNodes();
 			const sourceNode = nodes.find(
 				(node) => node.id === params.source
 			) as Node<TableData>;
@@ -79,7 +81,7 @@ export const useTableConnect = ({
 				onError?.();
 			}
 		},
-		[addEdge, nodes, editNode, onError]
+		[addEdge, getNodes, editNode, onError]
 	);
 
 	const handleDisconnect = useCallback(

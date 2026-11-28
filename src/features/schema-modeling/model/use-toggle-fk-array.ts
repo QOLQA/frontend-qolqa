@@ -1,20 +1,20 @@
-import { useShallow } from "zustand/react/shallow";
 import type { Node } from "@xyflow/react";
-import { useSolutionStore } from "@fsd/entities/solution";
 import type { TableData } from "@fsd/entities/solution";
+import type { GetNodes } from "./store-nodes";
 
-export const useToggleFkArray = (nodeId: string) => {
-	const { nodes, editNode } = useSolutionStore(
-		useShallow((state) => ({
-			nodes: state.nodes,
-			editNode: state.editNode,
-		})),
-	);
+interface UseToggleFkArrayParams {
+	nodeId: string;
+	getNodes: GetNodes;
+	editNode: (nodeId: string, newNode: Node<TableData>) => void;
+}
 
+export const useToggleFkArray = ({
+	nodeId,
+	getNodes,
+	editNode,
+}: UseToggleFkArrayParams) => {
 	const handleToggle = (columnId: string) => {
-		const node = nodes.find((n) => n.id === nodeId) as
-			| Node<TableData>
-			| undefined;
+		const node = getNodes().find((n) => n.id === nodeId);
 		if (!node) return;
 
 		const updatedNode = structuredClone(node);

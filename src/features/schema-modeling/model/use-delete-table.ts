@@ -3,22 +3,24 @@ import type { Node } from "@xyflow/react";
 import { removeTableFromTree } from "@fsd/entities/table/lib";
 import type { TableData } from "@fsd/entities/solution";
 import { findRootNodeByTableId } from "./find-root-node";
+import type { GetNodes } from "./store-nodes";
 
 interface UseDeleteTableParams {
-	nodes: Node<TableData>[];
+	getNodes: GetNodes;
 	editNode: (nodeId: string, newNode: Node<TableData>) => void;
 	removeNode: (nodeId: string) => void;
 	handleNodeRemove: (nodeId: string, currentNodes: Node<TableData>[]) => void;
 }
 
 export const useDeleteTable = ({
-	nodes,
+	getNodes,
 	editNode,
 	removeNode,
 	handleNodeRemove,
 }: UseDeleteTableParams) => {
 	const handleDeleteTable = useCallback(
 		(tableId: string) => {
+			const nodes = getNodes();
 			const rootNode = findRootNodeByTableId(nodes, tableId);
 			if (!rootNode) return;
 
@@ -34,7 +36,7 @@ export const useDeleteTable = ({
 			});
 			handleNodeRemove(tableId, nodes);
 		},
-		[nodes, editNode, removeNode, handleNodeRemove],
+		[getNodes, editNode, removeNode, handleNodeRemove],
 	);
 
 	return { handleDeleteTable };

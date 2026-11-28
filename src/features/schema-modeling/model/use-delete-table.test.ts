@@ -46,7 +46,7 @@ describe("useDeleteTable", () => {
 	function act() {
 		const { result } = renderHook(() =>
 			useDeleteTable({
-				nodes: buildNodes(),
+				getNodes: () => buildNodes(),
 				editNode,
 				removeNode,
 				handleNodeRemove,

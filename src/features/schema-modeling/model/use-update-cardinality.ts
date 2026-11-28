@@ -3,19 +3,20 @@ import type { Node } from "@xyflow/react";
 import { updateTableInTree } from "@fsd/entities/table/lib";
 import type { CardinalityType, TableData } from "@fsd/entities/solution";
 import { findRootNodeByTableId } from "./find-root-node";
+import type { GetNodes } from "./store-nodes";
 
 interface UseUpdateCardinalityParams {
-	nodes: Node<TableData>[];
+	getNodes: GetNodes;
 	editNode: (nodeId: string, newNode: Node<TableData>) => void;
 }
 
 export const useUpdateCardinality = ({
-	nodes,
+	getNodes,
 	editNode,
 }: UseUpdateCardinalityParams) => {
 	return useCallback(
 		(tableId: string, newCardinality: CardinalityType) => {
-			const rootNode = findRootNodeByTableId(nodes, tableId);
+			const rootNode = findRootNodeByTableId(getNodes(), tableId);
 			if (!rootNode) return;
 
 			editNode(rootNode.id, {
@@ -26,6 +27,6 @@ export const useUpdateCardinality = ({
 				})),
 			});
 		},
-		[nodes, editNode],
+		[getNodes, editNode],
 	);
 };

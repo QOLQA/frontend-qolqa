@@ -3,10 +3,11 @@ import type { Node } from "@xyflow/react";
 import { findTableInTree } from "@fsd/entities/table/lib";
 import type { Column, TableData } from "@fsd/entities/solution";
 import type { TableAttribute } from "./use-attribute-modal";
+import type { GetNodes } from "./store-nodes";
 
 interface UseEditTableParams {
 	nodeId: string;
-	nodes: Node<TableData>[];
+	getNodes: GetNodes;
 	openUpdateAttributesModal: (
 		tableId: string,
 		attributes: TableAttribute[],
@@ -15,12 +16,12 @@ interface UseEditTableParams {
 
 export const useEditTable = ({
 	nodeId,
-	nodes,
+	getNodes,
 	openUpdateAttributesModal,
 }: UseEditTableParams) => {
 	return useCallback(
 		(tableId: string) => {
-			const node = nodes?.find((n: Node<TableData>) => n.id === nodeId);
+			const node = getNodes().find((n: Node<TableData>) => n.id === nodeId);
 			const table = node && findTableInTree(node.data, tableId);
 			if (!table) return;
 
@@ -34,6 +35,6 @@ export const useEditTable = ({
 
 			openUpdateAttributesModal(tableId, columns);
 		},
-		[nodeId, nodes, openUpdateAttributesModal],
+		[nodeId, getNodes, openUpdateAttributesModal],
 	);
 };

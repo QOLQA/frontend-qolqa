@@ -39,7 +39,7 @@ describe("useAddAttribute", () => {
 
 	function act(targetTableId: string | null, nodes = buildNodes()) {
 		const { result } = renderHook(() =>
-			useAddAttribute({ nodeId: ROOT_ID, targetTableId, nodes, editNode }),
+			useAddAttribute({ nodeId: ROOT_ID, targetTableId, getNodes: () => nodes, editNode }),
 		);
 		return result.current;
 	}

@@ -3,19 +3,20 @@ import type { Node } from "@xyflow/react";
 import { removeColumnFromTree } from "@fsd/entities/table/lib";
 import type { TableData } from "@fsd/entities/solution";
 import { findRootNodeByColumnId } from "./find-root-node";
+import type { GetNodes } from "./store-nodes";
 
 interface UseDeleteAttributeParams {
-	nodes: Node<TableData>[];
+	getNodes: GetNodes;
 	editNode: (nodeId: string, newNode: Node<TableData>) => void;
 }
 
 export const useDeleteAttribute = ({
-	nodes,
+	getNodes,
 	editNode,
 }: UseDeleteAttributeParams) => {
 	return useCallback(
 		(columnId: string) => {
-			const rootNode = findRootNodeByColumnId(nodes, columnId);
+			const rootNode = findRootNodeByColumnId(getNodes(), columnId);
 			if (!rootNode) return;
 
 			editNode(rootNode.id, {
@@ -23,6 +24,6 @@ export const useDeleteAttribute = ({
 				data: removeColumnFromTree(rootNode.data, columnId),
 			});
 		},
-		[nodes, editNode],
+		[getNodes, editNode],
 	);
 };

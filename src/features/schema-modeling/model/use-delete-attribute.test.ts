@@ -59,7 +59,7 @@ describe("useDeleteAttribute", () => {
 
 	function act() {
 		const { result } = renderHook(() =>
-			useDeleteAttribute({ nodes: buildNodes(), editNode }),
+			useDeleteAttribute({ getNodes: () => buildNodes(), editNode }),
 		);
 		return result.current;
 	}
