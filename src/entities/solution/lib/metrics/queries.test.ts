@@ -168,3 +168,58 @@ describe("calculateHandledQueriesPercentage (C - completitud)", () => {
 		expect(result).toBeCloseTo(75, 4);
 	});
 });
+
+
+describe("calculateHandledQueriesPercentage (sin estado entre llamadas)", () => {
+	it("el porcentaje de un esquema no depende de lo calculado antes para otro", () => {
+		const nodesA = buildNodes([
+			createMockTableData("users"),
+			createMockTableData("orders"),
+		]);
+		const edgesA = [createMockEdge("users", "orders")];
+		const queriesA = [
+			createMockQuery("q1", ["users", "orders"]),
+			createMockQuery("q2", ["inexistente"]),
+		];
+
+		expect(calculateHandledQueriesPercentage(queriesA, nodesA, edgesA))
+			.toBeCloseTo(50, 4);
+
+		// Esquema intercalado, estructuralmente distinto
+		const nodesB = buildNodes([createMockTableData("products")]);
+		expect(
+			calculateHandledQueriesPercentage(
+				[createMockQuery("q1", ["products"])],
+				nodesB,
+				[]
+			)
+		).toBeCloseTo(100, 4);
+
+		// Copia recién construida, estructuralmente igual a A
+		const copiaNodes = buildNodes([
+			createMockTableData("users"),
+			createMockTableData("orders"),
+		]);
+		expect(
+			calculateHandledQueriesPercentage(
+				queriesA,
+				copiaNodes,
+				[createMockEdge("users", "orders")]
+			)
+		).toBeCloseTo(50, 4);
+
+		// Mutación in-place de la lista de queries: se refleja el estado actual
+		queriesA.push(createMockQuery("q3", ["users"]));
+		const handled = calculateHandledQueries(queriesA, nodesA, edgesA).filter(
+			Boolean
+		).length;
+		const percentage = calculateHandledQueriesPercentage(
+			queriesA,
+			nodesA,
+			edgesA
+		);
+
+		expect(percentage).toBe(Math.round((handled / queriesA.length) * 10000) / 100);
+		expect(percentage).toBeCloseTo(66.67, 2);
+	});
+});

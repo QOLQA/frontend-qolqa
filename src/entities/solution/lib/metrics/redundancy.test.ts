@@ -76,8 +76,8 @@ describe("calculateRedundancyMetricsPure (R)", () => {
 	});
 });
 
-describe("getRedundancyMetrics (con caché de memoización)", () => {
-	it("devuelve el mismo resultado para los mismos nodos (caché hit)", () => {
+describe("getRedundancyMetrics (cálculo directo, sin caché)", () => {
+	it("devuelve el mismo resultado para los mismos nodos", () => {
 		const nodes = [createMockTableNode("users"), createMockTableNode("users")];
 
 		const primera = getRedundancyMetrics(nodes);
@@ -87,7 +87,7 @@ describe("getRedundancyMetrics (con caché de memoización)", () => {
 		expect(primera).toBeCloseTo(1, 4);
 	});
 
-	it("se invalida al cambiar la lista de nodos", () => {
+	it("refleja los cambios de la lista de nodos entre llamadas", () => {
 		const inicial = getRedundancyMetrics([createMockTableNode("users")]);
 		expect(inicial).toBeCloseTo(0, 4);
 
@@ -97,5 +97,38 @@ describe("getRedundancyMetrics (con caché de memoización)", () => {
 		]);
 		expect(conDuplicado).toBeCloseTo(1, 4);
 		expect(conDuplicado).not.toBe(inicial);
+	});
+
+	it("el resultado de un esquema no depende de lo calculado antes para otro", () => {
+		const esquemaA = [
+			createMockTableNode("users"),
+			createMockTableNode("users"),
+		];
+
+		expect(getRedundancyMetrics(esquemaA)).toBeCloseTo(1, 4);
+
+		// Esquema intercalado, estructuralmente distinto
+		expect(
+			getRedundancyMetrics([
+				createMockTableNode("orders"),
+				createMockTableNode("products"),
+			])
+		).toBeCloseTo(0, 4);
+
+		// Copia recién construida, estructuralmente igual a A
+		const copiaA = [
+			createMockTableNode("users"),
+			createMockTableNode("users"),
+		];
+		expect(getRedundancyMetrics(copiaA)).toBe(
+			calculateRedundancyMetricsPure(copiaA)
+		);
+
+		// Mutación in-place del mismo array: se refleja el estado actual
+		esquemaA.push(createMockTableNode("users"));
+		expect(getRedundancyMetrics(esquemaA)).toBe(
+			calculateRedundancyMetricsPure(esquemaA)
+		);
+		expect(getRedundancyMetrics(esquemaA)).toBeCloseTo(2, 4);
 	});
 });

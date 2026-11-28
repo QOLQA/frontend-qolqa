@@ -1,44 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { Query, TableData } from "@fsd/entities/solution";
 
-// Cache to avoid unnecessary recalculations
-let cachedResult: number | null = null;
-let lastNodeHash: string | null = null;
-let lastQueryHash: string | null = null;
-let lastEdgeHash: string | null = null;
-
-/**
- * Generates a simple hash to detect changes in data structure
- */
-function generateHash<T>(data: T[]): string {
-	return JSON.stringify(
-		data.map((item) =>
-			typeof item === "object" && item !== null
-				? Object.keys(item)
-						.sort()
-						.reduce((acc, key) => {
-							acc[key] = (item as Record<string, unknown>)[key];
-							return acc;
-						}, {} as Record<string, unknown>)
-				: item
-		)
-	);
-}
-
-/**
- * Generates a specific hash for nodes excluding x,y positions
- */
-function generateNodeHashWithoutPosition(nodes: Node<TableData>[]): string {
-	return JSON.stringify(
-		nodes.map((node) => ({
-			id: node.id,
-			data: node.data,
-			type: node.type,
-			// Intentionally exclude position to avoid recalculations on movement
-		}))
-	);
-}
-
 /**
  * Gets all table names, including nested tables
  * Returns a map of table name -> set of table IDs with that name
@@ -298,47 +260,27 @@ export function calculateHandledQueries(
 }
 
 /**
- * Calculates the percentage of handled queries in an optimized way
+ * Calculates the percentage of handled queries.
+ *
+ * There is no internal cache (see odd/tasks/optimize-metrics-calculation.md,
+ * L10/L13): the callers decide when to recompute, so hashing nodes, edges and
+ * queries here only added 12-15x the real computation on top of the compute.
  */
 export function calculateHandledQueriesPercentage(
 	queries: Query[],
 	nodes: Node<TableData>[],
 	edges: Edge[]
 ): number {
-	// Generate hashes to detect changes
-	const currentNodeHash = generateNodeHashWithoutPosition(nodes);
-	const currentQueryHash = generateHash(queries);
-	const currentEdgeHash = generateHash(edges);
+	const totalQueries = queries.length;
 
-	// If there are no relevant changes, return cached result
-	if (
-		cachedResult !== null &&
-		lastNodeHash === currentNodeHash &&
-		lastQueryHash === currentQueryHash &&
-		lastEdgeHash === currentEdgeHash
-	) {
-		return cachedResult;
-	}
+	if (totalQueries === 0) return 0;
 
-	// Update hashes
-	lastNodeHash = currentNodeHash;
-	lastQueryHash = currentQueryHash;
-	lastEdgeHash = currentEdgeHash;
-
-	// Perform calculation
 	const tableNamesMap = getAllTableNames(nodes);
 	const graph = buildConnectionGraph(nodes, edges);
-	const totalQueries = queries.length;
 	const handledQueries = getHandledQueriesCount(queries, tableNamesMap, graph);
 
-	if (totalQueries === 0) {
-		cachedResult = 0;
-		return 0;
-	}
-
 	const percentage = (handledQueries / totalQueries) * 100;
-	cachedResult = Math.round(percentage * 100) / 100;
 
-	return cachedResult;
+	return Math.round(percentage * 100) / 100;
 }
 

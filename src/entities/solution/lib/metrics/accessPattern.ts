@@ -1,39 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { TableData } from "@fsd/entities/solution";
 
-// Cache to avoid unnecessary recalculations
-let cachedAccessPattern: number | null = null;
-let lastNodeHash: string | null = null;
-let lastEdgeHash: string | null = null;
-
-/**
- * Generates a hash for nodes excluding x,y positions to avoid recalculation on movement
- */
-function generateNodeHashWithoutPosition(nodes: Node<TableData>[]): string {
-	return JSON.stringify(
-		nodes.map((node) => ({
-			id: node.id,
-			data: node.data,
-			type: node.type,
-			// Intentionally exclude position to avoid recalculations on movement
-		})),
-	);
-}
-
-/**
- * Generates a simple hash for edges
- */
-function generateEdgeHash(edges: Edge[]): string {
-	return JSON.stringify(
-		edges.map((edge) => ({
-			id: edge.id,
-			source: edge.source,
-			target: edge.target,
-			type: edge.type,
-		})),
-	);
-}
-
 function getMaxDepth(nodes: Node<TableData>[]): number {
 	if (nodes.length === 0) return 0;
 
@@ -93,42 +60,15 @@ export function calculateAccessPatternPure(
 }
 
 /**
- * Cache validation layer - acts as dependency injection for caching logic
+ * Main export function: computes the access pattern on every call.
+ *
+ * There is no internal cache: the caller (hooks with a structural snapshot)
+ * decides when to recompute. A content hash here cost 12-15x the real
+ * computation (see odd/tasks/optimize-metrics-calculation.md, L10/L13).
  */
-function withCacheValidation(
+export function getAccessPattern(
 	nodes: Node<TableData>[],
 	edges: Edge[],
-	calculationFn: (nodes: Node<TableData>[], edges: Edge[]) => number,
 ): number {
-	// Generate hashes to detect changes
-	const currentNodeHash = generateNodeHashWithoutPosition(nodes);
-	const currentEdgeHash = generateEdgeHash(edges);
-
-	// If there are no relevant changes, return cached result
-	if (
-		cachedAccessPattern !== null &&
-		lastNodeHash === currentNodeHash &&
-		lastEdgeHash === currentEdgeHash
-	) {
-		return cachedAccessPattern;
-	}
-
-	// Update hashes
-	lastNodeHash = currentNodeHash;
-	lastEdgeHash = currentEdgeHash;
-
-	// Perform calculation using injected function
-	const result = calculationFn(nodes, edges);
-
-	// Cache result
-	cachedAccessPattern = result;
-
-	return result;
-}
-
-/**
- * Main export function that combines cache validation with calculation
- */
-export function getAccessPattern(nodes: Node<TableData>[], edges: Edge[]) {
-	return withCacheValidation(nodes, edges, calculateAccessPatternPure);
+	return calculateAccessPatternPure(nodes, edges);
 }

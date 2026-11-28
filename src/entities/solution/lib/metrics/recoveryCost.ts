@@ -1,40 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { TableData } from "@fsd/entities/solution";
-import { getAccessPattern } from "./accessPattern";
-
-// Cache to avoid unnecessary recalculations
-let cachedRecoveryCost: number | null = null;
-let lastNodeHash: string | null = null;
-let lastEdgeHash: string | null = null;
-
-/**
- * Generates a hash for nodes excluding x,y positions to avoid recalculation on movement
- */
-function generateNodeHashWithoutPosition(nodes: Node<TableData>[]): string {
-	return JSON.stringify(
-		nodes.map((node) => ({
-			id: node.id,
-			data: node.data,
-			type: node.type,
-		}))
-	);
-}
-
-/**
- * Generates a simple hash for edges
- */
-function generateEdgeHash(edges: Edge[]): string {
-	if (!edges || edges.length === 0) return "[]";
-
-	return JSON.stringify(
-		edges.map((edge) => ({
-			id: edge.id,
-			source: edge.source,
-			target: edge.target,
-			type: edge.type,
-		}))
-	);
-}
+import { calculateAccessPatternPure } from "./accessPattern";
 
 /**
  * Checks if a column type is complex (e.g., array[])
@@ -118,7 +84,7 @@ export function calculateRecoveryCostPure(
 ): number {
 	const totalAttributes = getTotalAttributes(nodes);
 	const totalNestedTables = getTotalNestedTables(nodes);
-	const accessPattern = getAccessPattern(nodes, edges || []);
+	const accessPattern = calculateAccessPatternPure(nodes, edges || []);
 
 	const recoveryCost =
 		totalAttributes * 0.51 + totalNestedTables * 0.49 + accessPattern;
@@ -128,46 +94,16 @@ export function calculateRecoveryCostPure(
 }
 
 /**
- * Cache validation layer - acts as dependency injection for caching logic
- */
-function withCacheValidation(
-	nodes: Node<TableData>[],
-	edges: Edge[],
-	calculationFn: (nodes: Node<TableData>[], edges: Edge[]) => number
-): number {
-	// Generate hashes to detect changes
-	const currentNodeHash = generateNodeHashWithoutPosition(nodes);
-	const currentEdgeHash = generateEdgeHash(edges || []);
-
-	// If there are no relevant changes, return cached result
-	if (
-		cachedRecoveryCost !== null &&
-		lastNodeHash === currentNodeHash &&
-		lastEdgeHash === currentEdgeHash
-	) {
-		return cachedRecoveryCost;
-	}
-
-	// Update hashes
-	lastNodeHash = currentNodeHash;
-	lastEdgeHash = currentEdgeHash;
-
-	// Perform calculation using injected function
-	const result = calculationFn(nodes, edges || []);
-
-	// Cache result
-	cachedRecoveryCost = result;
-
-	return result;
-}
-
-/**
- * Main export function that combines cache validation with calculation
+ * Main export function: computes the recovery cost on every call.
+ *
+ * There is no internal cache (see odd/tasks/optimize-metrics-calculation.md,
+ * L10/L13); the access pattern is computed in the same pass instead of going
+ * through another cached module-level singleton.
  */
 export function getRecoveryCost(
 	nodes: Node<TableData>[],
 	edges: Edge[]
 ): number {
-	return withCacheValidation(nodes, edges, calculateRecoveryCostPure);
+	return calculateRecoveryCostPure(nodes, edges);
 }
 

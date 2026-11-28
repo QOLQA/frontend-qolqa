@@ -84,8 +84,8 @@ describe("calculateAccessPatternPure (AP)", () => {
 	});
 });
 
-describe("getAccessPattern (con caché de memoización)", () => {
-	it("devuelve el mismo resultado para el mismo grafo (caché hit)", () => {
+describe("getAccessPattern (cálculo directo, sin caché)", () => {
+	it("devuelve el mismo resultado para el mismo grafo", () => {
 		const nodes = [createMockTableNode("users"), createMockTableNode("orders")];
 		const edges = [createMockEdge("users", "orders")];
 
@@ -96,14 +96,14 @@ describe("getAccessPattern (con caché de memoización)", () => {
 		expect(primera).toBeCloseTo(0.6, 4);
 	});
 
-	it("se invalida el caché cuando cambian los nodos (mismo hash estructural distinto)", () => {
+	it("refleja los cambios de estructura entre llamadas", () => {
 		const nodosIniciales = [createMockTableNode("users")];
 		const edges: Edge[] = [];
 
 		const inicial = getAccessPattern(nodosIniciales, edges);
 		expect(inicial).toBeCloseTo(0, 4);
 
-		// Mismo id pero distinto label/estructura → hash distinto → se recalcula
+		// Mismo id pero distinto label/estructura → se refleja el cambio
 		const nodosModificados = [
 			createMockTableNode("users", {
 				label: "users_renamed",
@@ -112,7 +112,7 @@ describe("getAccessPattern (con caché de memoización)", () => {
 		const modificado = getAccessPattern(nodosModificados, edges);
 		expect(modificado).toBeCloseTo(0, 4);
 
-		// Agregar un nodo cambia el hash estructural
+		// Agregar un nodo cambia la estructura
 		const nodosConMas = [
 			createMockTableNode("users"),
 			createMockTableNode("orders"),
@@ -120,7 +120,7 @@ describe("getAccessPattern (con caché de memoización)", () => {
 		const conMas = getAccessPattern(nodosConMas, edges);
 		expect(conMas).toBeCloseTo(0, 4);
 
-		// Agregar una edge cambia el hash y el resultado
+		// Agregar una edge cambia el resultado
 		const conEdge = getAccessPattern(
 			nodosConMas,
 			[createMockEdge("users", "orders")]
@@ -136,13 +136,46 @@ describe("getAccessPattern (con caché de memoización)", () => {
 		const antes = getAccessPattern(base, edges);
 		expect(antes).toBeCloseTo(0, 4);
 
-		// Mutar el nodo (añadir columna no cambia hash de nodo porque generateNodeHashWithoutPosition
-		// serializa data entero, así que sí cambia)
+		// Mutar el nodo en su sitio (misma identidad de nodo y de data)
 		const mutado = [createMockTableNode("users", { label: "usuarios" })];
 		const despues = getAccessPattern(mutado, edges);
 		expect(despues).toBeCloseTo(0, 4);
-		// El valor puede ser igual (0), pero la caché se invalidó y recalculó:
-		// si el grafo hubiera cambiado el resultado, se reflejaría.
-		expect(despues).toBe(antes); // mismo valor numérico, pero recalculado
+		expect(despues).toBe(antes);
+	});
+
+	it("el resultado de un esquema no depende de lo calculado antes para otro", () => {
+		const users = createMockTableNode("users");
+		const orders = createMockTableNode("orders");
+		const esquemaA = [users, orders];
+		const edgesA = [createMockEdge("users", "orders")];
+
+		expect(getAccessPattern(esquemaA, edgesA)).toBeCloseTo(0.6, 4);
+
+		// Esquema intercalado, estructuralmente distinto
+		const esquemaB = [
+			createMockTableNode("orders", {
+				nestedTables: [createMockTableData("order_items")],
+			}),
+		];
+		expect(getAccessPattern(esquemaB, [])).toBeCloseTo(0.4, 4);
+
+		// Copia recién construida, estructuralmente igual a A
+		const copiaA = [
+			createMockTableNode("users"),
+			createMockTableNode("orders"),
+		];
+		expect(getAccessPattern(copiaA, [createMockEdge("users", "orders")])).toBe(
+			calculateAccessPatternPure(copiaA, edgesA),
+		);
+
+		// Mutación in-place de un nodo ya usado: se refleja el estado actual
+		users.data.nestedTables = [
+			...(users.data.nestedTables ?? []),
+			createMockTableData("order_items"),
+		];
+		expect(getAccessPattern(esquemaA, edgesA)).toBe(
+			calculateAccessPatternPure(esquemaA, edgesA),
+		);
+		expect(getAccessPattern(esquemaA, edgesA)).toBeCloseTo(1, 4);
 	});
 });
