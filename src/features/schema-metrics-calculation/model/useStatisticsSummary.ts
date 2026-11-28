@@ -8,15 +8,11 @@ import {
   getRecoveryCost,
   getRedundancyMetrics,
 } from "@fsd/entities/solution/lib/metrics";
+import { useStructuralNodes } from "./useStructuralNodes";
 
 export function useStatisticsSummary(): StatType[] {
-  const { nodes, edges, selectedVersionId } = useSolutionStore(
-    useShallow((state) => ({
-      nodes: state.nodes,
-      edges: state.edges,
-      selectedVersionId: state.selectedVersionId,
-    }))
-  );
+  const nodes = useStructuralNodes();
+  const edges = useSolutionStore(useShallow((state) => state.edges));
 
   return useMemo(
     () => [
@@ -42,6 +38,6 @@ export function useStatisticsSummary(): StatType[] {
         foreground: "var(--metric-redundancy-foreground)",
       },
     ],
-    [nodes, edges, selectedVersionId]
+    [nodes, edges]
   );
 }
