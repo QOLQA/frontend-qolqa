@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-import type { Node } from "@xyflow/react";
 import {
 	calculateRedundancyMetricsPure,
 	getRedundancyMetrics,
