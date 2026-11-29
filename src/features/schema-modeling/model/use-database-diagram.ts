@@ -13,6 +13,7 @@ import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import { toast } from "sonner";
 import { MarkerType } from "@xyflow/react";
 import { useTableConnect } from "./use-table-connect";
+import { getStoreNodes } from "./store-nodes";
 
 /** Keeps a single new collection from filling the whole canvas. */
 const fitViewOptions = { maxZoom: 1, padding: 0.4 };
@@ -50,14 +51,14 @@ export const useDatabaseDiagram = () => {
 
 	const connectionConfig = useMemo(
 		() => ({
-			nodes,
+			getNodes: getStoreNodes,
 			edges,
 			editNode,
 			addEdge,
 			setEdges,
 			onError: () => toast.error(t("databaseDiagram.relationshipExists")),
 		}),
-		[nodes, edges, editNode, addEdge, setEdges, t],
+		[edges, editNode, addEdge, setEdges, t],
 	);
 
 	const { handleConnect, handleDisconnect, handleNodeRemove } =

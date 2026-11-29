@@ -1,44 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { Query, TableData } from "@fsd/entities/solution";
 
-// Cache to avoid unnecessary recalculations
-let cachedResult: number | null = null;
-let lastNodeHash: string | null = null;
-let lastQueryHash: string | null = null;
-let lastEdgeHash: string | null = null;
-
-/**
- * Generates a simple hash to detect changes in data structure
- */
-function generateHash<T>(data: T[]): string {
-	return JSON.stringify(
-		data.map((item) =>
-			typeof item === "object" && item !== null
-				? Object.keys(item)
-						.sort()
-						.reduce((acc, key) => {
-							acc[key] = (item as Record<string, unknown>)[key];
-							return acc;
-						}, {} as Record<string, unknown>)
-				: item
-		)
-	);
-}
-
-/**
- * Generates a specific hash for nodes excluding x,y positions
- */
-function generateNodeHashWithoutPosition(nodes: Node<TableData>[]): string {
-	return JSON.stringify(
-		nodes.map((node) => ({
-			id: node.id,
-			data: node.data,
-			type: node.type,
-			// Intentionally exclude position to avoid recalculations on movement
-		}))
-	);
-}
-
 /**
  * Gets all table names, including nested tables
  * Returns a map of table name -> set of table IDs with that name
@@ -112,6 +74,23 @@ function addNestedRelationships(
 }
 
 /**
+ * Maps every flow node id to its table id, so edges are resolved in O(1)
+ * instead of scanning `nodes` for each edge endpoint.
+ * Uses the first node found for an id, matching the previous `nodes.find`.
+ */
+function buildFlowIdToTableId(nodes: Node<TableData>[]): Map<string, string> {
+	const flowIdToTableId = new Map<string, string>();
+
+	nodes.forEach((node) => {
+		if (!flowIdToTableId.has(node.id)) {
+			flowIdToTableId.set(node.id, node.data.id);
+		}
+	});
+
+	return flowIdToTableId;
+}
+
+/**
  * Builds a connection graph between nodes using table IDs
  */
 function buildConnectionGraph(
@@ -125,87 +104,134 @@ function buildConnectionGraph(
 		addNestedRelationships(graph, node.data);
 	});
 
+	const flowIdToTableId = buildFlowIdToTableId(nodes);
+
 	// Add BIDIRECTIONAL connections based on edges (edges represent relationships that can be traversed both ways)
 	edges.forEach((edge) => {
-		const sourceNode = nodes.find((n) => n.id === edge.source);
-		const targetNode = nodes.find((n) => n.id === edge.target);
+		const sourceId = flowIdToTableId.get(edge.source);
+		const targetId = flowIdToTableId.get(edge.target);
 
-		if (sourceNode && targetNode) {
-			const sourceId = sourceNode.data.id;
-			const targetId = targetNode.data.id;
+		// Edges pointing at unknown flow nodes are ignored
+		if (sourceId === undefined || targetId === undefined) return;
 
-			if (!graph.has(sourceId)) graph.set(sourceId, new Set());
-			if (!graph.has(targetId)) graph.set(targetId, new Set());
+		if (!graph.has(sourceId)) graph.set(sourceId, new Set());
+		if (!graph.has(targetId)) graph.set(targetId, new Set());
 
-			// Bidirectional: source <-> target (can traverse both ways)
-			graph.get(sourceId)!.add(targetId);
-			graph.get(targetId)!.add(sourceId);
-		}
+		// Bidirectional: source <-> target (can traverse both ways)
+		graph.get(sourceId)!.add(targetId);
+		graph.get(targetId)!.add(sourceId);
 	});
 
 	return graph;
 }
 
 /**
- * Verifies if there is a path between all tables mentioned in the query
- * using BFS (Breadth-First Search) - checks bidirectional paths
- * Now works with table IDs instead of names to handle duplicate names correctly
+ * Computes the connected component of every table id in one pass over the
+ * graph. Two table ids are connected (there is a path between them) exactly
+ * when they share a component id.
+ */
+function computeComponentByTableId(
+	graph: Map<string, Set<string>>
+): Map<string, number> {
+	const componentByTableId = new Map<string, number>();
+	let nextComponentId = 0;
+
+	for (const startId of graph.keys()) {
+		if (componentByTableId.has(startId)) continue;
+
+		const componentId = nextComponentId;
+		nextComponentId += 1;
+
+		const stack = [startId];
+		componentByTableId.set(startId, componentId);
+
+		while (stack.length > 0) {
+			const current = stack.pop()!;
+			const neighbors = graph.get(current);
+			if (!neighbors) continue;
+
+			for (const neighbor of neighbors) {
+				if (componentByTableId.has(neighbor)) continue;
+				componentByTableId.set(neighbor, componentId);
+				stack.push(neighbor);
+			}
+		}
+	}
+
+	return componentByTableId;
+}
+
+/**
+ * Resolves the component ids reachable from a collection name.
+ * A name maps to every table id that carries it, so duplicate names yield a
+ * set of components: the name is connected to another name when the two sets
+ * intersect.
+ */
+function getComponentsForName(
+	name: string,
+	tableNamesMap: Map<string, Set<string>>,
+	componentByTableId: Map<string, number>
+): Set<number> | null {
+	const tableIds = tableNamesMap.get(name);
+	if (!tableIds || tableIds.size === 0) return null;
+
+	const components = new Set<number>();
+
+	// Every table id is initialized in the graph by addNestedRelationships, so
+	// this lookup always hits; the guard only keeps the set free of `undefined`.
+	for (const tableId of tableIds) {
+		const componentId = componentByTableId.get(tableId);
+		if (componentId !== undefined) components.add(componentId);
+	}
+
+	return components;
+}
+
+function setsIntersect(
+	first: Set<number>,
+	second: Set<number>
+): boolean {
+	// Iterate the smaller set to keep the pairwise check cheap.
+	const [smaller, larger] =
+		first.size <= second.size ? [first, second] : [second, first];
+
+	for (const value of smaller) {
+		if (larger.has(value)) return true;
+	}
+
+	return false;
+}
+
+/**
+ * Verifies if every pair of distinct collection names is connected: for each
+ * pair, SOME table instance of one name and SOME table instance of the other
+ * share a connected component. Pairwise, not "all in one component".
  */
 function hasPathBetweenAllTables(
 	collections: string[],
-	graph: Map<string, Set<string>>,
-	tableNamesMap: Map<string, Set<string>>
+	tableNamesMap: Map<string, Set<string>>,
+	componentByTableId: Map<string, number>
 ): boolean {
 	// Remove duplicates from collections
 	const uniqueCollections = Array.from(new Set(collections));
 
-	// If there's only one unique collection, verify it exists
-	if (uniqueCollections.length <= 1) {
-		if (uniqueCollections.length === 0) return true;
-		return tableNamesMap.has(uniqueCollections[0]);
-	}
+	if (uniqueCollections.length === 0) return true;
 
-	// Get all possible table IDs for each collection name
-	const collectionIdSets = uniqueCollections.map((name) => {
-		const ids = tableNamesMap.get(name);
-		if (!ids || ids.size === 0) return null;
-		return Array.from(ids);
-	});
+	const componentsByCollection = uniqueCollections.map((name) =>
+		getComponentsForName(name, tableNamesMap, componentByTableId)
+	);
 
 	// If any collection doesn't exist, query cannot be handled
-	if (collectionIdSets.some((ids) => ids === null)) {
+	if (componentsByCollection.some((components) => components === null)) {
 		return false;
 	}
 
-	// For each pair of collection names, verify if there's a path between ANY combination of their IDs
-	for (let i = 0; i < uniqueCollections.length; i++) {
-		for (let j = i + 1; j < uniqueCollections.length; j++) {
-			const idsI = collectionIdSets[i]!;
-			const idsJ = collectionIdSets[j]!;
+	// A single collection only had to exist
+	if (uniqueCollections.length === 1) return true;
 
-			// Check if there's a path between any pair of IDs
-			let foundPath = false;
-			for (const idI of idsI) {
-				for (const idJ of idsJ) {
-					// Skip if same table (same ID)
-					if (idI === idJ) {
-						foundPath = true;
-						break;
-					}
-
-					const hasForwardPath = hasPathBFS(idI, idJ, graph);
-					const hasBackwardPath = hasPathBFS(idJ, idI, graph);
-
-					if (hasForwardPath || hasBackwardPath) {
-						foundPath = true;
-						break;
-					}
-				}
-				if (foundPath) break;
-			}
-
-			// If no path exists between any combination, the query cannot be handled
-			if (!foundPath) {
+	for (let i = 0; i < componentsByCollection.length; i++) {
+		for (let j = i + 1; j < componentsByCollection.length; j++) {
+			if (!setsIntersect(componentsByCollection[i]!, componentsByCollection[j]!)) {
 				return false;
 			}
 		}
@@ -215,45 +241,12 @@ function hasPathBetweenAllTables(
 }
 
 /**
- * BFS to find path between two nodes
- */
-function hasPathBFS(
-	start: string,
-	end: string,
-	graph: Map<string, Set<string>>
-): boolean {
-	if (start === end) return true;
-
-	const visited = new Set<string>();
-	const queue = [start];
-	visited.add(start);
-
-	while (queue.length > 0) {
-		const current = queue.shift()!;
-		const neighbors = graph.get(current);
-
-		if (neighbors) {
-			for (const neighbor of neighbors) {
-				if (neighbor === end) return true;
-
-				if (!visited.has(neighbor)) {
-					visited.add(neighbor);
-					queue.push(neighbor);
-				}
-			}
-		}
-	}
-
-	return false;
-}
-
-/**
  * Verifies if a query is completely handled
  */
 function isQueryFullyHandled(
 	collections: string[],
 	tableNamesMap: Map<string, Set<string>>,
-	graph: Map<string, Set<string>>
+	componentByTableId: Map<string, number>
 ): boolean {
 	// 1. Verify that all tables exist (including nested ones)
 	const allTablesExist = collections.every((collection) =>
@@ -261,8 +254,12 @@ function isQueryFullyHandled(
 	);
 	if (!allTablesExist) return false;
 
-	// 2. Verify that there is a path between all tables
-	return hasPathBetweenAllTables(collections, graph, tableNamesMap);
+	// 2. Verify that every pair of tables is connected
+	return hasPathBetweenAllTables(
+		collections,
+		tableNamesMap,
+		componentByTableId
+	);
 }
 
 /**
@@ -271,12 +268,32 @@ function isQueryFullyHandled(
 function getHandledQueriesCount(
 	queries: Query[],
 	tableNamesMap: Map<string, Set<string>>,
-	graph: Map<string, Set<string>>
+	componentByTableId: Map<string, number>
 ): number {
 	const handledQueries = queries.filter((query) =>
-		isQueryFullyHandled(query.collections, tableNamesMap, graph)
+		isQueryFullyHandled(query.collections, tableNamesMap, componentByTableId)
 	);
 	return handledQueries.length;
+}
+
+/**
+ * Builds the table-name index and the connected components for one call.
+ * Both are computed once per call and shared by every query.
+ */
+function buildHandledQueriesContext(
+	nodes: Node<TableData>[],
+	edges: Edge[]
+): {
+	tableNamesMap: Map<string, Set<string>>;
+	componentByTableId: Map<string, number>;
+} {
+	const tableNamesMap = getAllTableNames(nodes);
+	const graph = buildConnectionGraph(nodes, edges);
+
+	return {
+		tableNamesMap,
+		componentByTableId: computeComponentByTableId(graph),
+	};
 }
 
 /**
@@ -289,56 +306,44 @@ export function calculateHandledQueries(
 	nodes: Node<TableData>[],
 	edges: Edge[]
 ): boolean[] {
-	const tableNamesMap = getAllTableNames(nodes);
-	const graph = buildConnectionGraph(nodes, edges);
+	const { tableNamesMap, componentByTableId } = buildHandledQueriesContext(
+		nodes,
+		edges
+	);
 
 	return queries.map((query) =>
-		isQueryFullyHandled(query.collections, tableNamesMap, graph)
+		isQueryFullyHandled(query.collections, tableNamesMap, componentByTableId)
 	);
 }
 
 /**
- * Calculates the percentage of handled queries in an optimized way
+ * Calculates the percentage of handled queries.
+ *
+ * There is no internal cache (see odd/tasks/optimize-metrics-calculation.md,
+ * L10/L13): the callers decide when to recompute, so hashing nodes, edges and
+ * queries here only added 12-15x the real computation on top of the compute.
  */
 export function calculateHandledQueriesPercentage(
 	queries: Query[],
 	nodes: Node<TableData>[],
 	edges: Edge[]
 ): number {
-	// Generate hashes to detect changes
-	const currentNodeHash = generateNodeHashWithoutPosition(nodes);
-	const currentQueryHash = generateHash(queries);
-	const currentEdgeHash = generateHash(edges);
-
-	// If there are no relevant changes, return cached result
-	if (
-		cachedResult !== null &&
-		lastNodeHash === currentNodeHash &&
-		lastQueryHash === currentQueryHash &&
-		lastEdgeHash === currentEdgeHash
-	) {
-		return cachedResult;
-	}
-
-	// Update hashes
-	lastNodeHash = currentNodeHash;
-	lastQueryHash = currentQueryHash;
-	lastEdgeHash = currentEdgeHash;
-
-	// Perform calculation
-	const tableNamesMap = getAllTableNames(nodes);
-	const graph = buildConnectionGraph(nodes, edges);
 	const totalQueries = queries.length;
-	const handledQueries = getHandledQueriesCount(queries, tableNamesMap, graph);
 
-	if (totalQueries === 0) {
-		cachedResult = 0;
-		return 0;
-	}
+	if (totalQueries === 0) return 0;
+
+	const { tableNamesMap, componentByTableId } = buildHandledQueriesContext(
+		nodes,
+		edges
+	);
+	const handledQueries = getHandledQueriesCount(
+		queries,
+		tableNamesMap,
+		componentByTableId
+	);
 
 	const percentage = (handledQueries / totalQueries) * 100;
-	cachedResult = Math.round(percentage * 100) / 100;
 
-	return cachedResult;
+	return Math.round(percentage * 100) / 100;
 }
 

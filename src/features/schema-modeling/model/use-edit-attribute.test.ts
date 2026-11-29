@@ -45,7 +45,7 @@ describe("useEditAttribute", () => {
 
 	function act() {
 		const { result } = renderHook(() =>
-			useEditAttribute({ nodeId: ROOT_ID, nodes: buildNodes(), openUpdateAttributesModal }),
+			useEditAttribute({ nodeId: ROOT_ID, getNodes: () => buildNodes(), openUpdateAttributesModal }),
 		);
 		return result.current;
 	}

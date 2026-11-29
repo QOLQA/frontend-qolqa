@@ -1,9 +1,7 @@
 import type { Query, VersionFrontend } from "@fsd/entities/solution";
 import {
 	calculateHandledQueriesPercentage,
-	getAccessPattern,
-	getRecoveryCost,
-	getRedundancyMetrics,
+	calculateMetricsSummary,
 } from "@fsd/entities/solution/lib/metrics";
 
 export type VersionScore = {
@@ -26,9 +24,10 @@ export function scoreVersions(
 	queries: Query[],
 ): VersionScore[] {
 	return versions.map((version) => {
-		const accessPattern = getAccessPattern(version.nodes, version.edges);
-		const recoveryCost = getRecoveryCost(version.nodes, version.edges);
-		const redundancy = getRedundancyMetrics(version.nodes);
+		const { accessPattern, recoveryCost, redundancy } = calculateMetricsSummary(
+			version.nodes,
+			version.edges
+		);
 		return {
 			id: version._id,
 			name: version.description,

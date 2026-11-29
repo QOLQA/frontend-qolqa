@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
 import type { Edge } from "@xyflow/react";
 import {
+	calculateRecoveryCostFromAccessPattern,
 	calculateRecoveryCostPure,
 	getRecoveryCost,
 } from "./recoveryCost";
+import { calculateAccessPatternPure } from "./accessPattern";
 import { createMockTableNode, createMockEdge, createMockTableData } from "./metrics.fixtures";
 
 describe("calculateRecoveryCostPure (RC)", () => {
@@ -100,8 +102,54 @@ describe("calculateRecoveryCostPure (RC)", () => {
 	});
 });
 
-describe("getRecoveryCost (con caché de memoización)", () => {
-	it("devuelve el mismo resultado para el mismo grafo (caché hit)", () => {
+describe("calculateRecoveryCostFromAccessPattern (AP ya calculado)", () => {
+	it("usa el access pattern recibido en lugar de recalcularlo: 2*0.51 + 0 + 0.6 = 1.62", () => {
+		const nodes = [
+			createMockTableNode("users", {
+				columns: [
+					{ id: "c1", name: "id", type: "PRIMARY_KEY" },
+					{ id: "c2", name: "name", type: "VARCHAR" },
+				],
+			}),
+		];
+
+		expect(calculateRecoveryCostFromAccessPattern(nodes, 0.6)).toBeCloseTo(
+			1.62,
+			4
+		);
+	});
+
+	it("coincide con calculateRecoveryCostPure cuando recibe su access pattern", () => {
+		const nodes = [
+			createMockTableNode("orders", {
+				columns: [{ id: "c1", name: "order_id", type: "PRIMARY_KEY" }],
+				nestedTables: [
+					createMockTableData("order_items", {
+						columns: [
+							{ id: "c1", name: "product_id", type: "VARCHAR" },
+						],
+					}),
+				],
+			}),
+		];
+		const edges = [createMockEdge("orders", "orders")];
+		const accessPattern = calculateAccessPatternPure(nodes, edges);
+
+		expect(calculateRecoveryCostFromAccessPattern(nodes, accessPattern)).toBe(
+			calculateRecoveryCostPure(nodes, edges)
+		);
+		expect(
+			calculateRecoveryCostFromAccessPattern(nodes, accessPattern)
+		).toBeCloseTo(2 * 0.51 + 1 * 0.49 + accessPattern, 4);
+	});
+
+	it("grafo vacío con access pattern 0 devuelve 0", () => {
+		expect(calculateRecoveryCostFromAccessPattern([], 0)).toBe(0);
+	});
+});
+
+describe("getRecoveryCost (cálculo directo, sin caché)", () => {
+	it("devuelve el mismo resultado para el mismo grafo", () => {
 		const nodes = [
 			createMockTableNode("users", {
 				columns: [
@@ -119,7 +167,7 @@ describe("getRecoveryCost (con caché de memoización)", () => {
 		expect(primera).toBeCloseTo(1.02, 4);
 	});
 
-	it("se invalida el caché al cambiar la estructura del grafo", () => {
+	it("refleja los cambios de estructura del grafo entre llamadas", () => {
 		const nodosIniciales = [
 			createMockTableNode("users", {
 				columns: [
@@ -133,7 +181,7 @@ describe("getRecoveryCost (con caché de memoización)", () => {
 		const inicial = getRecoveryCost(nodosIniciales, edges);
 		expect(inicial).toBeCloseTo(1.02, 4);
 
-		// Agregar un nodo y una edge cambia hash y resultado
+		// Agregar un nodo y una edge cambia el resultado
 		const conMas = getRecoveryCost(
 			[
 				createMockTableNode("users", {
@@ -147,5 +195,45 @@ describe("getRecoveryCost (con caché de memoización)", () => {
 		);
 		expect(conMas).toBeCloseTo(1.62, 4);
 		expect(conMas).not.toBe(inicial);
+	});
+
+	it("el resultado de un esquema no depende de lo calculado antes para otro", () => {
+		const users = createMockTableNode("users", {
+			columns: [{ id: "c1", name: "id", type: "PRIMARY_KEY" }],
+		});
+		const orders = createMockTableNode("orders", {
+			columns: [{ id: "c1", name: "id", type: "PRIMARY_KEY" }],
+		});
+		const esquemaA = [users, orders];
+		const edgesA = [createMockEdge("users", "orders")];
+
+		expect(getRecoveryCost(esquemaA, edgesA)).toBeCloseTo(1.62, 4);
+
+		// Esquema intercalado, estructuralmente distinto
+		const esquemaB = [createMockTableNode("products", { columns: [] })];
+		expect(getRecoveryCost(esquemaB, [])).toBeCloseTo(0, 4);
+
+		// Copia recién construida, estructuralmente igual a A
+		const copiaA = [
+			createMockTableNode("users", {
+				columns: [{ id: "c1", name: "id", type: "PRIMARY_KEY" }],
+			}),
+			createMockTableNode("orders", {
+				columns: [{ id: "c1", name: "id", type: "PRIMARY_KEY" }],
+			}),
+		];
+		expect(getRecoveryCost(copiaA, [createMockEdge("users", "orders")])).toBe(
+			calculateRecoveryCostPure(copiaA, [createMockEdge("users", "orders")])
+		);
+
+		// Mutación in-place del mismo nodo: se refleja el estado actual
+		users.data.columns = [
+			...users.data.columns,
+			{ id: "c2", name: "name", type: "VARCHAR" },
+		];
+		expect(getRecoveryCost(esquemaA, edgesA)).toBe(
+			calculateRecoveryCostPure(esquemaA, edgesA)
+		);
+		expect(getRecoveryCost(esquemaA, edgesA)).toBeCloseTo(3 * 0.51 + 0.6, 4);
 	});
 });

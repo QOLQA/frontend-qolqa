@@ -38,7 +38,7 @@ describe("useUpdateCardinality", () => {
 
 	function act() {
 		const { result } = renderHook(() =>
-			useUpdateCardinality({ nodes: buildNodes(), editNode }),
+			useUpdateCardinality({ getNodes: () => buildNodes(), editNode }),
 		);
 		return result.current;
 	}

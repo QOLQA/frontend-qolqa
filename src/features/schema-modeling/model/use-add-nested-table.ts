@@ -5,12 +5,13 @@ import {
 	addNestedTableRecursively,
 	createNestedTable,
 } from "@fsd/entities/table/lib";
+import type { GetNodes } from "./store-nodes";
 
 interface UseAddNestedTableParams {
 	nodeId: string;
 	submodelIndex?: number;
 	targetTableId: string | null;
-	nodes: Node<TableData>[];
+	getNodes: GetNodes;
 	editNode: (nodeId: string, newNode: Node<TableData>) => void;
 }
 
@@ -18,14 +19,14 @@ export const useAddNestedTable = ({
 	nodeId,
 	submodelIndex,
 	targetTableId,
-	nodes,
+	getNodes,
 	editNode,
 }: UseAddNestedTableParams) => {
 	return useCallback(
 		(tableName: string) => {
 			if (!targetTableId) return;
 
-			const node = nodes.find((candidate: Node<TableData>) => {
+			const node = getNodes().find((candidate: Node<TableData>) => {
 				return candidate.id === nodeId;
 			});
 			if (!node) return;
@@ -57,6 +58,6 @@ export const useAddNestedTable = ({
 
 			editNode(nodeId, { ...node, data: updatedData });
 		},
-		[nodeId, submodelIndex, targetTableId, nodes, editNode],
+		[nodeId, submodelIndex, targetTableId, getNodes, editNode],
 	);
 };

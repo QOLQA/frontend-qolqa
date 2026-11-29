@@ -4,9 +4,7 @@ import { useMemo, useState } from "react";
 import { useSolutionStore } from "@fsd/entities/solution";
 import { useQueriesStore } from "@fsd/entities/query";
 import {
-	getAccessPattern,
-	getRedundancyMetrics,
-	getRecoveryCost,
+	calculateMetricsSummary,
 	calculateHandledQueriesPercentage,
 } from "@fsd/entities/solution/lib/metrics";
 import type { CompletudeChartRow, MetricChartRow } from "./types";
@@ -59,22 +57,36 @@ export function useAnalysisChartData() {
 			};
 		});
 
-		const metricsChartData: MetricChartRow[] = versionData.map((version) => ({
-			schema: version.schema_name,
-			redundancy: getRedundancyMetrics(version.nodes),
-			recovery_cost: getRecoveryCost(version.nodes, version.edges),
-			access_pattern: getAccessPattern(version.nodes, version.edges),
-			submodels:
-				version.submodelsData.length > 0
-					? version.submodelsData.map((sm) => ({
-							schema: `e${sm.submodelIndex + 1}`,
-							submodelIndex: sm.submodelIndex,
-							redundancy: getRedundancyMetrics(sm.nodes),
-							recovery_cost: getRecoveryCost(sm.nodes, sm.edges),
-							access_pattern: getAccessPattern(sm.nodes, sm.edges),
-						}))
-					: undefined,
-		}));
+		const metricsChartData: MetricChartRow[] = versionData.map((version) => {
+			const versionMetrics = calculateMetricsSummary(
+				version.nodes,
+				version.edges
+			);
+
+			return {
+				schema: version.schema_name,
+				redundancy: versionMetrics.redundancy,
+				recovery_cost: versionMetrics.recoveryCost,
+				access_pattern: versionMetrics.accessPattern,
+				submodels:
+					version.submodelsData.length > 0
+						? version.submodelsData.map((sm) => {
+								const submodelMetrics = calculateMetricsSummary(
+									sm.nodes,
+									sm.edges
+								);
+
+								return {
+									schema: `e${sm.submodelIndex + 1}`,
+									submodelIndex: sm.submodelIndex,
+									redundancy: submodelMetrics.redundancy,
+									recovery_cost: submodelMetrics.recoveryCost,
+									access_pattern: submodelMetrics.accessPattern,
+								};
+							})
+						: undefined,
+			};
+		});
 
 		const completudeChartData: CompletudeChartRow[] = versionData.map(
 			(version) => ({

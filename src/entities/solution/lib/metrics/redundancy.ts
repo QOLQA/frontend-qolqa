@@ -1,23 +1,6 @@
 import type { Node } from "@xyflow/react";
 import type { TableData } from "@fsd/entities/solution";
 
-// Cache to avoid unnecessary recalculations
-let cachedRedundancyMetrics: number | null = null;
-let lastNodeHash: string | null = null;
-
-/**
- * Generates a hash for nodes excluding x,y positions to avoid recalculation on movement
- */
-function generateNodeHashWithoutPosition(nodes: Node<TableData>[]): string {
-	return JSON.stringify(
-		nodes.map((node) => ({
-			id: node.id,
-			data: node.data,
-			type: node.type,
-		}))
-	);
-}
-
 /**
  * Collects all table names including nested tables
  */
@@ -77,36 +60,12 @@ export function calculateRedundancyMetricsPure(nodes: Node<TableData>[]): number
 }
 
 /**
- * Cache validation layer - acts as dependency injection for caching logic
- */
-function withCacheValidation(
-	nodes: Node<TableData>[],
-	calculationFn: (nodes: Node<TableData>[]) => number
-): number {
-	// Generate hash to detect changes
-	const currentNodeHash = generateNodeHashWithoutPosition(nodes);
-
-	// If there are no relevant changes, return cached result
-	if (cachedRedundancyMetrics !== null && lastNodeHash === currentNodeHash) {
-		return cachedRedundancyMetrics;
-	}
-
-	// Update hash
-	lastNodeHash = currentNodeHash;
-
-	// Perform calculation using injected function
-	const result = calculationFn(nodes);
-
-	// Cache result
-	cachedRedundancyMetrics = result;
-
-	return result;
-}
-
-/**
- * Main export function that combines cache validation with calculation
+ * Main export function: computes the redundancy on every call.
+ *
+ * There is no internal cache (see odd/tasks/optimize-metrics-calculation.md,
+ * L10/L13): hashing the graph cost 12-15x the real computation.
  */
 export function getRedundancyMetrics(nodes: Node<TableData>[]): number {
-	return withCacheValidation(nodes, calculateRedundancyMetricsPure);
+	return calculateRedundancyMetricsPure(nodes);
 }
 

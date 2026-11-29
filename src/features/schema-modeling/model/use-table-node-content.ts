@@ -3,6 +3,7 @@
 import { useShallow } from "zustand/react/shallow";
 
 import { useSolutionStore } from "@fsd/entities/solution";
+import { getStoreNodes } from "./store-nodes";
 import { useTableConnect } from "./use-table-connect";
 import type { TableData } from "@fsd/entities/solution";
 import { useAttributeModal } from "./use-attribute-modal";
@@ -21,10 +22,18 @@ interface UseTableNodeContentProps {
 	data: TableData;
 }
 
+/**
+ * Actions and modal state of one TableNode.
+ *
+ * Deliberately does not subscribe to `nodes`: every drag frame replaces that
+ * array, and subscribing would re-render every table while one of them moves.
+ * The operations read the nodes at call time through `getStoreNodes` (S5).
+ * `edges` stays a subscription because edges only change on edge operations
+ * (`onEdgesChange`), never on a node drag or select.
+ */
 export const useTableNodeContent = ({ id, data }: UseTableNodeContentProps) => {
-	const { nodes, editNode, edges, setEdges, removeNode } = useSolutionStore(
+	const { editNode, edges, setEdges, removeNode } = useSolutionStore(
 		useShallow((state) => ({
-			nodes: state.nodes,
 			editNode: state.editNode,
 			edges: state.edges,
 			setEdges: state.setEdges,
@@ -35,7 +44,7 @@ export const useTableNodeContent = ({ id, data }: UseTableNodeContentProps) => {
 	const documentModal = useDocumentModal();
 
 	const { handleNodeRemove } = useTableConnect({
-		nodes,
+		getNodes: getStoreNodes,
 		edges,
 		editNode,
 		setEdges,
@@ -44,31 +53,41 @@ export const useTableNodeContent = ({ id, data }: UseTableNodeContentProps) => {
 	const handleAddAtribute = useAddAttribute({
 		nodeId: id,
 		targetTableId: attributeModal.attributeTargetTableId,
-		nodes,
+		getNodes: getStoreNodes,
 		editNode,
 	});
 	const handleAddNestedTable = useAddNestedTable({
 		nodeId: id,
 		submodelIndex: data.submodelIndex,
 		targetTableId: documentModal.documentTargetTableId,
-		nodes,
+		getNodes: getStoreNodes,
 		editNode,
 	});
 	const handleEditAtribute = useEditAttribute({
 		nodeId: id,
-		nodes,
+		getNodes: getStoreNodes,
 		openUpdateAttributesModal: attributeModal.openUpdateAttributesModal,
 	});
-	const handleDeleteAttribute = useDeleteAttribute({ nodes, editNode });
-	const handleCardinalityChange = useUpdateCardinality({ nodes, editNode });
-	const { handleToggle: handleToggleFkArray } = useToggleFkArray(id);
+	const handleDeleteAttribute = useDeleteAttribute({
+		getNodes: getStoreNodes,
+		editNode,
+	});
+	const handleCardinalityChange = useUpdateCardinality({
+		getNodes: getStoreNodes,
+		editNode,
+	});
+	const { handleToggle: handleToggleFkArray } = useToggleFkArray({
+		nodeId: id,
+		getNodes: getStoreNodes,
+		editNode,
+	});
 	const handleEditTable = useEditTable({
 		nodeId: id,
-		nodes,
+		getNodes: getStoreNodes,
 		openUpdateAttributesModal: attributeModal.openUpdateAttributesModal,
 	});
 	const { handleDeleteTable } = useDeleteTable({
-		nodes,
+		getNodes: getStoreNodes,
 		editNode,
 		removeNode,
 		handleNodeRemove,
