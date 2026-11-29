@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Node, Edge } from "@xyflow/react";
+import type { Edge } from "@xyflow/react";
 import {
 	calculateAccessPatternPure,
 	getAccessPattern,
