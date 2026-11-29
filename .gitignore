@@ -47,6 +47,7 @@ next-env.d.ts
 exploration_report.md
 .agents/
 .claude/
+.engram/
 
 
 openspec/
