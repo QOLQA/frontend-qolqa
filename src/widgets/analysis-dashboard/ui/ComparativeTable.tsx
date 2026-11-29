@@ -9,7 +9,8 @@ import { ComparativeTableRow } from "./ComparativeTableRow";
 
 interface ComparativeTableProps {
 	metricsChartData: MetricChartRow[];
-	completudeChartData: CompletudeChartRow[];
+	/** `null` when the loader could not read the queries (T9, S8). */
+	completudeChartData: CompletudeChartRow[] | null;
 	onSelectionChange?: (selectedSchemas: string[]) => void;
 }
 
@@ -20,6 +21,7 @@ export function ComparativeTable({
 }: ComparativeTableProps) {
 	const { allSelected, handleSelectAll, handleToggleSchema, selectedSchemas } =
 		useSchemaMetricsSelection(metricsChartData, onSelectionChange);
+	const completudeUnavailable = completudeChartData === null;
 
 	return (
 		<div className="flex flex-col w-full h-auto border border-gray rounded-2xl p-6 gap-6 my-16">
@@ -77,9 +79,10 @@ export function ComparativeTable({
 				<ComparativeTableRow
 					key={metric.schema}
 					metric={metric}
-					completudeRow={completudeChartData.find(
+					completudeRow={completudeChartData?.find(
 						(c) => c.schema === metric.schema,
 					)}
+					completudeUnavailable={completudeUnavailable}
 					isSelected={selectedSchemas.has(metric.schema)}
 					onToggleSelection={() => handleToggleSchema(metric.schema)}
 				/>

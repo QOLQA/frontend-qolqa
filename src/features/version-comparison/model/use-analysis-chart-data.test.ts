@@ -1,20 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { VersionFrontend } from "@fsd/entities/solution";
-import { useSolutionStore } from "@fsd/entities/solution";
-import { useQueriesStore } from "@fsd/entities/query";
 import {
 	createMockEdge,
 	createMockQuery,
 	createMockTableData,
 	createMockTableNode,
 } from "@fsd/entities/solution/lib/metrics/metrics.fixtures";
+import { buildAnalysisChartRows } from "../lib/build-analysis-chart-rows";
 import { useAnalysisChartData } from "./use-analysis-chart-data";
 
 /**
  * The analysis dashboard reads the three schema metrics per version and per
  * submodel. Moving their computation into the one-pass summary must not change
  * a single value of the rows it renders.
+ *
+ * Since T5 those rows are computed in the analysis page loader and handed to
+ * the hook, so the hook receives them instead of reading the stores; the
+ * expected values below are the same ones it produced before the move.
  */
 
 const nestedOrderItems = createMockTableData("order_items", {
@@ -66,26 +69,15 @@ const queries = [
 	createMockQuery("q3", ["missing_collection"]),
 ];
 
-function resetStores(): void {
-	act(() => {
-		useSolutionStore.setState({ versions: [], nodes: [], edges: [] });
-		useQueriesStore.setState({ queries: [] });
-	});
+/** Rows as the analysis page loader builds them for these versions/queries. */
+function renderAnalysisChartData() {
+	const rows = buildAnalysisChartRows([wholeVersion, emptyVersion], queries);
+	return renderHook(() => useAnalysisChartData(rows));
 }
-
-beforeEach(() => {
-	resetStores();
-	act(() => {
-		useSolutionStore.setState({ versions: [wholeVersion, emptyVersion] });
-		useQueriesStore.setState({ queries });
-	});
-});
-
-afterEach(resetStores);
 
 describe("useAnalysisChartData", () => {
 	it("keeps the metrics rows of every version and of every submodel", () => {
-		const { result } = renderHook(() => useAnalysisChartData());
+		const { result } = renderAnalysisChartData();
 
 		expect(result.current.metricsChartData).toEqual([
 			{
@@ -125,7 +117,7 @@ describe("useAnalysisChartData", () => {
 	});
 
 	it("keeps the completude rows unchanged", () => {
-		const { result } = renderHook(() => useAnalysisChartData());
+		const { result } = renderAnalysisChartData();
 
 		expect(result.current.completudeChartData).toEqual([
 			{
@@ -152,7 +144,7 @@ describe("useAnalysisChartData", () => {
 	});
 
 	it("keeps the filtered views in sync with the unfiltered ones", () => {
-		const { result } = renderHook(() => useAnalysisChartData());
+		const { result } = renderAnalysisChartData();
 
 		expect(result.current.filteredMetricsData).toEqual(
 			result.current.metricsChartData
@@ -163,7 +155,7 @@ describe("useAnalysisChartData", () => {
 	});
 
 	it("filters by the selected schemas", () => {
-		const { result } = renderHook(() => useAnalysisChartData());
+		const { result } = renderAnalysisChartData();
 
 		act(() => {
 			result.current.setSelectedSchemas(["Modelo B"]);
@@ -172,5 +164,24 @@ describe("useAnalysisChartData", () => {
 		expect(result.current.filteredMetricsData.map((row) => row.schema)).toEqual([
 			"Modelo B",
 		]);
+	});
+
+	it("reports the completude as unavailable and keeps the metrics when the loader could not read the queries", () => {
+		const rows = buildAnalysisChartRows([wholeVersion, emptyVersion], null);
+		const { result } = renderHook(() => useAnalysisChartData(rows));
+
+		expect(result.current.completudeChartData).toBeNull();
+		expect(result.current.filteredCompletudeData).toBeNull();
+		expect(result.current.metricsChartData.map((row) => row.schema)).toEqual([
+			"Modelo A",
+			"Modelo B",
+		]);
+	});
+
+	it("keeps reporting the completude as available when the loader read the queries", () => {
+		const { result } = renderAnalysisChartData();
+
+		expect(result.current.completudeChartData).not.toBeNull();
+		expect(result.current.filteredCompletudeData).not.toBeNull();
 	});
 });

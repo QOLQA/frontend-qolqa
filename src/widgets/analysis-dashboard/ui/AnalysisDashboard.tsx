@@ -1,13 +1,41 @@
 "use client";
 
-import { useAnalysisChartData } from "@fsd/features/version-comparison";
+import {
+	useAnalysisChartData,
+	type AnalysisChartRows,
+} from "@fsd/features/version-comparison";
+import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ComparativeTable } from "./ComparativeTable";
 import { ModelIntrinsicMetrics } from "./ModelIntrinsicMetrics";
 import { WorkloadDrivenMetric } from "./WorkloadDrivenMetric";
 
-export function AnalysisDashboard() {
+/**
+ * Placeholder of the completude chart when the loader could not read the
+ * queries (T9, S8): the metrics keep being rendered and the page says the
+ * completude is unavailable instead of showing a made-up 0%.
+ */
+function CompletudeUnavailableNotice() {
+	const { t } = useTranslation();
+
+	return (
+		<div
+			role="status"
+			className="min-h-[100px] w-[45%] flex flex-col justify-center gap-2 rounded-2xl border border-gray bg-cuartenary-gray/40 p-6"
+		>
+			<p className="text-[20px] font-bold text-secondary-white">Completude</p>
+			<p className="text-[16px] text-gray">
+				{t("analysis.completudeUnavailable")}
+			</p>
+		</div>
+	);
+}
+
+export function AnalysisDashboard({
+	metricsChartData: serverMetricsChartData,
+	completudeChartData: serverCompletudeChartData,
+}: AnalysisChartRows) {
 	const router = useRouter();
 	const {
 		metricsChartData,
@@ -15,7 +43,10 @@ export function AnalysisDashboard() {
 		filteredMetricsData,
 		filteredCompletudeData,
 		setSelectedSchemas,
-	} = useAnalysisChartData();
+	} = useAnalysisChartData({
+		metricsChartData: serverMetricsChartData,
+		completudeChartData: serverCompletudeChartData,
+	});
 
 	return (
 		<section className="flex flex-col h-full w-full items-center justify-center gap-10 bg-terciary-gray border border-gray dark:border-transparent rounded-xl p-4">
@@ -36,7 +67,11 @@ export function AnalysisDashboard() {
 					data-tour="analysis-charts"
 				>
 					<ModelIntrinsicMetrics metricsChartData={filteredMetricsData} />
-					<WorkloadDrivenMetric completudeChartData={filteredCompletudeData} />
+					{filteredCompletudeData === null ? (
+						<CompletudeUnavailableNotice />
+					) : (
+						<WorkloadDrivenMetric completudeChartData={filteredCompletudeData} />
+					)}
 				</div>
 
 				<div className="w-[70%]" data-tour="analysis-table">

@@ -444,6 +444,12 @@ export const es = {
     },
   },
 
+  // Analysis
+  analysis: {
+    completudeUnavailable:
+      "La completitud de queries no está disponible en este momento.",
+  },
+
   errors: {
     somethingWentWrong: "Algo salió mal. Por favor, inténtalo de nuevo.",
   },

@@ -11,6 +11,8 @@ import { SubmodelRow } from "./SubmodelRow";
 interface ComparativeTableRowProps {
 	metric: MetricChartRow;
 	completudeRow?: CompletudeChartRow;
+	/** The loader could not read the queries: show no number (T9, S8). */
+	completudeUnavailable?: boolean;
 	isSelected: boolean;
 	onToggleSelection: () => void;
 }
@@ -18,6 +20,7 @@ interface ComparativeTableRowProps {
 export function ComparativeTableRow({
 	metric,
 	completudeRow,
+	completudeUnavailable = false,
 	isSelected,
 	onToggleSelection,
 }: ComparativeTableRowProps) {
@@ -109,7 +112,7 @@ export function ComparativeTableRow({
 				<div className="w-[12%] flex justify-center items-center">
 					<div className="w-[90px] h-[32px] flex justify-center items-center rounded-lg bg-[color-mix(in_srgb,var(--metric-gauge-arc)_12%,transparent)]">
 						<h3 className="text-[20px] font-bold text-[var(--metric-gauge-arc)]">
-							{completudeVal}
+							{completudeUnavailable ? "—" : completudeVal}
 						</h3>
 					</div>
 				</div>
