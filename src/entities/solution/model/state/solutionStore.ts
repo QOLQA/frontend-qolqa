@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import type { TableData, VersionFrontend } from "@fsd/entities/solution";
+import { createDebouncedJSONStorage } from "@fsd/shared/lib/storage";
 import {
 	applyEdgeChanges,
 	applyNodeChanges,
@@ -39,6 +40,27 @@ export type SolutionStore = {
 	_hasHydrated: boolean;
 	setHasHydrated: (hasHydrated: boolean) => void;
 };
+
+/**
+ * Subset of the canvas state kept in `localStorage`.
+ */
+export type PersistedCanvasState = {
+	id: string;
+	nodes: Node<TableData>[];
+	edges: Edge[];
+	selectedVersionId: string;
+	loadedSolutionId: string | null;
+	versions: VersionFrontend[];
+};
+
+/**
+ * Canvas persistence: unsaved canvas edits are restored after a reload, so this
+ * storage is a feature. It debounces the write so a drag frame does not
+ * serialize and write nodes, edges and every saved version, and it flushes on
+ * pagehide / hidden / beforeunload so nothing pending is lost.
+ */
+export const canvasPersistStorage =
+	createDebouncedJSONStorage<PersistedCanvasState>(() => localStorage);
 
 export const useSolutionStore = create<SolutionStore>()(
 	persist(
@@ -136,6 +158,7 @@ export const useSolutionStore = create<SolutionStore>()(
 		})),
 		{
 			name: "canvas-storage",
+			storage: canvasPersistStorage,
 			partialize: (state) => ({
 				id: state.id,
 				nodes: state.nodes,
