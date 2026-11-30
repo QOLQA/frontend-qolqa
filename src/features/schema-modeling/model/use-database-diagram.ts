@@ -30,7 +30,6 @@ export const useDatabaseDiagram = () => {
 		nodes,
 		edges,
 		addNode,
-		editNode,
 		addEdge,
 		setEdges,
 		onNodesChange,
@@ -38,6 +37,7 @@ export const useDatabaseDiagram = () => {
 	} = useSolutionStore<ReturnType<typeof solutionSelector>>(
 		useShallow(solutionSelector),
 	);
+	const editNodes = useSolutionStore((state) => state.editNodes);
 
 	const isChangingVersion = useSolutionStore(
 		(state) => state.isChangingVersion,
@@ -53,12 +53,12 @@ export const useDatabaseDiagram = () => {
 		() => ({
 			getNodes: getStoreNodes,
 			edges,
-			editNode,
+			editNodes,
 			addEdge,
 			setEdges,
 			onError: () => toast.error(t("databaseDiagram.relationshipExists")),
 		}),
-		[edges, editNode, addEdge, setEdges, t],
+		[edges, editNodes, addEdge, setEdges, t],
 	);
 
 	const { handleConnect, handleDisconnect, handleNodeRemove } =
@@ -105,25 +105,25 @@ export const useDatabaseDiagram = () => {
 		(changes: EdgeChange[]) => {
 			changes.forEach((change) => {
 				if (change.type === "remove") {
-					handleDisconnect(change.id, nodes);
+					handleDisconnect(change.id);
 				}
 			});
 
 			onEdgesChange(changes);
 		},
-		[onEdgesChange, handleDisconnect, nodes],
+		[onEdgesChange, handleDisconnect],
 	);
 
 	const handleNodesChange = useCallback(
 		(changes: NodeChange<Node<TableData>>[]) => {
 			changes.forEach((change) => {
 				if (change.type === "remove") {
-					handleNodeRemove(change.id, nodes);
+					handleNodeRemove(change.id);
 				}
 			});
 			onNodesChange(changes);
 		},
-		[onNodesChange, handleNodeRemove, nodes],
+		[onNodesChange, handleNodeRemove],
 	);
 
 	const handleConnectStart = useCallback(() => {
