@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import type { Node, NodeChange } from "@xyflow/react";
 import type { TableData, VersionFrontend } from "@fsd/entities/solution";
 import {
@@ -131,6 +133,7 @@ describe("canvas store persistence", () => {
 			versions: [],
 			selectedVersionId: "",
 			loadedSolutionId: null,
+			canvasPersistenceFailed: false,
 		});
 	});
 
@@ -222,6 +225,118 @@ describe("canvas store persistence", () => {
 				(node) => node.id === draggedNode.id
 			)?.position
 		).toEqual(lastFramePosition());
+	});
+
+	it("keeps the latest canvas state pending while writes fail and clears the failure flag once a write succeeds", () => {
+		const originalSetItem = Storage.prototype.setItem;
+		const failure = { active: true };
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+			this: Storage,
+			key: string,
+			value: string
+		) {
+			if (failure.active) {
+				throw new DOMException("Quota exceeded", "QuotaExceededError");
+			}
+			originalSetItem.call(this, key, value);
+		});
+
+		seedStore();
+		applyDragFrames();
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(false);
+
+		vi.advanceTimersByTime(DEBOUNCE_MS);
+
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(true);
+		expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+		// Nothing was dropped: the failed snapshot is still pending, so a reload
+		// inside this window would still restore the unsaved edits.
+		expect(canvasPersistStorage.getItem(STORAGE_KEY)).toMatchObject({
+			state: { loadedSolutionId: "solution_persist" },
+		});
+
+		failure.active = false;
+		vi.advanceTimersByTime(DEBOUNCE_MS);
+
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(false);
+		const persisted = readPersistedCanvas();
+		expect(
+			persisted.state.nodes.find((node) => node.id === draggedNode.id)
+				?.position
+		).toEqual(lastFramePosition());
+		// The failure flag is UI state, never part of the stored canvas.
+		expect(persisted.state).not.toHaveProperty("canvasPersistenceFailed");
+	});
+
+	it("does not set the flag on a healthy write and never stores it", () => {
+		seedStore();
+		vi.advanceTimersByTime(DEBOUNCE_MS);
+
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(false);
+		const raw = localStorage.getItem(STORAGE_KEY) ?? "";
+		expect(raw).not.toBe("");
+		expect(raw).not.toContain("canvasPersistenceFailed");
+	});
+
+	it("exposes the failure flag through a store action that is never persisted", () => {
+		useSolutionStore.getState().setCanvasPersistenceFailed(true);
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(true);
+
+		vi.advanceTimersByTime(DEBOUNCE_MS);
+
+		const raw = localStorage.getItem(STORAGE_KEY) ?? "{}";
+		expect(raw).not.toContain("canvasPersistenceFailed");
+	});
+
+	it("lets a reload-style store hydrate the pending failed snapshot", () => {
+		const originalSetItem = Storage.prototype.setItem;
+		const failure = { active: true };
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+			this: Storage,
+			key: string,
+			value: string
+		) {
+			if (failure.active) {
+				throw new DOMException("blocked", "SecurityError");
+			}
+			originalSetItem.call(this, key, value);
+		});
+
+		seedStore();
+		vi.advanceTimersByTime(DEBOUNCE_MS);
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(true);
+		expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+		// A second store sharing the same storage stands in for a reload: the
+		// failed snapshot must still hydrate while nothing reached localStorage.
+		const reloaded = create<{
+			nodes: Node<TableData>[];
+			edges: typeof schema.edges;
+		}>()(
+			persist(
+				(): { nodes: Node<TableData>[]; edges: typeof schema.edges } => ({
+					nodes: [],
+					edges: [],
+				}),
+				{ name: STORAGE_KEY, storage: canvasPersistStorage }
+			)
+		);
+		expect(reloaded.getState().nodes).toHaveLength(schema.nodes.length);
+		expect(reloaded.getState().edges).toHaveLength(schema.edges.length);
+
+		failure.active = false;
+		canvasPersistStorage.flush();
+
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(false);
+		const parsed = readPersistedCanvas();
+		expect(Object.keys(parsed.state).sort()).toEqual([
+			"edges",
+			"id",
+			"loadedSolutionId",
+			"nodes",
+			"selectedVersionId",
+			"versions",
+		]);
 	});
 
 	it("restores unsaved canvas edits from localStorage after a reload", async () => {

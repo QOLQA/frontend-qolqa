@@ -19,16 +19,35 @@ import type {
  * immediately on `pagehide`, on `visibilitychange` when the document becomes
  * hidden, and on `beforeunload`.
  *
+ * A write can fail (quota exceeded, storage blocked). A failed value stays
+ * pending instead of being dropped, so the next flush trigger or the backoff
+ * retry writes it once the browser accepts writes again. `onWriteError` runs
+ * once per failure streak and `onWriteRecovered` once when a write of that name
+ * succeeds again, which is how the canvas can tell the user that the edits are
+ * not being persisted.
+ *
  * Reads stay consistent with writes: `getItem` returns the pending value when
  * one exists, so a rehydration that happens inside a window sees the latest
  * state instead of the last flushed snapshot.
  */
 
 const DEFAULT_DELAY_MS = 300;
+const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000];
 
 export type DebouncedJSONStorageOptions = {
 	/** Quiet period before a pending write is flushed. */
 	delayMs?: number;
+	/**
+	 * Backoff schedule for retrying a failed write, in milliseconds. The last
+	 * entry repeats, so retries never stop while the value is still pending. An
+	 * empty array disables the automatic retry (later flush triggers still
+	 * retry the pending value).
+	 */
+	retryDelaysMs?: readonly number[];
+	/** Called once when a name starts failing to write. */
+	onWriteError?: (error: unknown, name: string) => void;
+	/** Called once when a name that was failing finally writes successfully. */
+	onWriteRecovered?: (name: string) => void;
 };
 
 export type DebouncedJSONStorage<S> = PersistStorage<S> & {
@@ -36,15 +55,26 @@ export type DebouncedJSONStorage<S> = PersistStorage<S> & {
 	flush: () => void;
 	/** Drops pending values without writing them. */
 	cancel: () => void;
+	/** Removes the page lifecycle listeners and stops pending retries. */
+	dispose: () => void;
 };
+
+type WriteResult = { ok: true } | { ok: false; error: unknown };
 
 export function createDebouncedJSONStorage<S>(
 	getStorage: () => StateStorage,
 	options?: DebouncedJSONStorageOptions
 ): DebouncedJSONStorage<S> {
 	const delayMs = options?.delayMs ?? DEFAULT_DELAY_MS;
+	const retryDelaysMs = options?.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
+	const onWriteError = options?.onWriteError;
+	const onWriteRecovered = options?.onWriteRecovered;
+
 	const pending = new Map<string, StorageValue<S>>();
+	/** Consecutive failed writes per name; empty until a write fails. */
+	const failures = new Map<string, number>();
 	let timer: ReturnType<typeof setTimeout> | null = null;
+	let retryTimer: ReturnType<typeof setTimeout> | null = null;
 	let listeningForPageLifecycle = false;
 
 	// `getStorage` throws when the storage does not exist (server render, or a
@@ -59,16 +89,17 @@ export function createDebouncedJSONStorage<S>(
 		}
 	};
 
-	const write = (name: string, value: StorageValue<S>): void => {
+	const write = (name: string, value: StorageValue<S>): WriteResult => {
 		const storage = resolveStorage();
-		if (!storage) return;
+		// Nothing to persist here (server render): neither a success nor a
+		// failure the user could act on.
+		if (!storage) return { ok: true };
 
 		try {
 			storage.setItem(name, JSON.stringify(value));
-		} catch {
-			// A full or blocked storage must not break the store action that
-			// scheduled the write: only persistence is lost, the in-memory state
-			// the user is editing stays intact.
+			return { ok: true };
+		} catch (error) {
+			return { ok: false, error };
 		}
 	};
 
@@ -79,20 +110,64 @@ export function createDebouncedJSONStorage<S>(
 		}
 	};
 
+	const clearRetryTimer = (): void => {
+		if (retryTimer !== null) {
+			clearTimeout(retryTimer);
+			retryTimer = null;
+		}
+	};
+
+	const retryDelayFor = (failureCount: number): number | null => {
+		if (retryDelaysMs.length === 0) return null;
+
+		const index = Math.min(failureCount - 1, retryDelaysMs.length - 1);
+		return retryDelaysMs[index];
+	};
+
+	const scheduleRetry = (retryDelay: number): void => {
+		clearRetryTimer();
+		retryTimer = setTimeout(() => {
+			retryTimer = null;
+			flush();
+		}, retryDelay);
+	};
+
 	function flush(): void {
 		clearTimer();
+		clearRetryTimer();
 		if (pending.size === 0) return;
 
-		const entries = Array.from(pending.entries());
-		pending.clear();
-		entries.forEach(([name, value]) => {
-			write(name, value);
+		let nextRetryDelay: number | null = null;
+		Array.from(pending.entries()).forEach(([name, value]) => {
+			const result = write(name, value);
+
+			if (result.ok) {
+				// Only a successful write releases the pending value.
+				if (pending.get(name) === value) pending.delete(name);
+				if (failures.delete(name)) onWriteRecovered?.(name);
+				return;
+			}
+
+			const isStreakStart = !failures.has(name);
+			const failureCount = (failures.get(name) ?? 0) + 1;
+			failures.set(name, failureCount);
+			// One report per streak: a retry loop must not flood the UI.
+			if (isStreakStart) onWriteError?.(result.error, name);
+
+			const retryDelay = retryDelayFor(failureCount);
+			if (retryDelay !== null) {
+				nextRetryDelay = Math.max(nextRetryDelay ?? 0, retryDelay);
+			}
 		});
+
+		if (nextRetryDelay !== null) scheduleRetry(nextRetryDelay);
 	}
 
 	const cancel = (): void => {
 		clearTimer();
+		clearRetryTimer();
 		pending.clear();
+		failures.clear();
 	};
 
 	const scheduleFlush = (): void => {
@@ -118,6 +193,17 @@ export function createDebouncedJSONStorage<S>(
 		window.addEventListener("pagehide", flush);
 		window.addEventListener("beforeunload", flush);
 		window.addEventListener("visibilitychange", flushWhenHidden);
+	};
+
+	const dispose = (): void => {
+		clearTimer();
+		clearRetryTimer();
+		if (!listeningForPageLifecycle || typeof window === "undefined") return;
+
+		listeningForPageLifecycle = false;
+		window.removeEventListener("pagehide", flush);
+		window.removeEventListener("beforeunload", flush);
+		window.removeEventListener("visibilitychange", flushWhenHidden);
 	};
 
 	return {
@@ -155,7 +241,11 @@ export function createDebouncedJSONStorage<S>(
 		},
 		removeItem: (name) => {
 			pending.delete(name);
-			if (pending.size === 0) clearTimer();
+			failures.delete(name);
+			if (pending.size === 0) {
+				clearTimer();
+				clearRetryTimer();
+			}
 
 			const storage = resolveStorage();
 			if (!storage) return;
@@ -168,5 +258,6 @@ export function createDebouncedJSONStorage<S>(
 		},
 		flush,
 		cancel,
+		dispose,
 	};
 }

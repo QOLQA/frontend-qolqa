@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { saveCanvas } from "../lib";
 import { hasUnsavedCanvasChanges } from "../lib/canvas-changes";
 import { useUnsavedCanvasWarning } from "./use-unsaved-canvas-warning";
+import { useCanvasPersistenceNotice } from "./use-canvas-persistence-notice";
 import {
 	createEmptyVersion,
 	deleteVersion,
@@ -63,6 +64,7 @@ export interface UseVersionDropdownReturn {
 export function useVersionDropdown(): UseVersionDropdownReturn {
 	const { t } = useTranslation();
 	useUnsavedCanvasWarning();
+	useCanvasPersistenceNotice();
 	const [pendingDestination, setPendingDestination] = useState<VersionDestination | null>(null);
 	const [isSavingBeforeChange, setIsSavingBeforeChange] = useState(false);
 	const savingBeforeChangeRef = useRef(false);

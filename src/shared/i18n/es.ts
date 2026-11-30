@@ -226,6 +226,8 @@ export const es = {
     versionNameEmpty: "El nombre de la versión no puede estar vacío.",
     versionNameTooLong:
       "El nombre de la versión es demasiado largo (máx. 500 caracteres).",
+    canvasPersistenceFailed:
+      "No pudimos guardar tus cambios en este navegador. Guardá la versión para no perderlos.",
   },
 
   tour: {

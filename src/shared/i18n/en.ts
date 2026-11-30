@@ -222,6 +222,8 @@ export const en = {
     errorRenamingVersion: "Error updating version name.",
     versionNameEmpty: "Version name cannot be empty.",
     versionNameTooLong: "Version name is too long (max 500 characters).",
+    canvasPersistenceFailed:
+      "Your changes could not be saved in this browser. Save the version to keep them.",
   },
 
   tour: {
