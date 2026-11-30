@@ -213,3 +213,227 @@ describe("createDebouncedJSONStorage", () => {
 		expect(() => debounced.removeItem("canvas")).not.toThrow();
 	});
 });
+
+/**
+ * A write can fail in a real browser (quota exceeded, storage blocked). Losing
+ * that snapshot silently means the user keeps editing a canvas that will be
+ * gone after a reload, so a failed write must keep its pending value, retry on
+ * its own, and report the failure once per streak.
+ */
+const RETRY_DELAYS_MS = [1000, 2000, 4000];
+
+function createFailingStorage() {
+	const values = new Map<string, string>();
+	const failure = {
+		active: false,
+		error: new DOMException("Quota exceeded", "QuotaExceededError") as unknown,
+	};
+	const setItem = vi.fn((name: string, value: string) => {
+		if (failure.active) throw failure.error;
+		values.set(name, value);
+	});
+	const storage: StateStorage = {
+		getItem: (name) => values.get(name) ?? null,
+		setItem,
+		removeItem: (name) => {
+			values.delete(name);
+		},
+	};
+
+	return { storage, values, setItem, failure };
+}
+
+describe("createDebouncedJSONStorage write failures", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	it("keeps the pending value after a failed write and reports the failure once", () => {
+		const { storage, values, setItem, failure } = createFailingStorage();
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+			onWriteError,
+			onWriteRecovered,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+
+		expect(setItem).toHaveBeenCalledTimes(1);
+		expect(values.has("canvas")).toBe(false);
+		// The pending value is kept, so a rehydration still sees the latest state.
+		expect(debounced.getItem("canvas")).toEqual({ state: { count: 1 } });
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+		expect(onWriteError).toHaveBeenCalledWith(failure.error, "canvas");
+		expect(onWriteRecovered).not.toHaveBeenCalled();
+	});
+
+	it("retries a failed write on its own with a capped backoff until it succeeds", () => {
+		const { storage, values, setItem, failure } = createFailingStorage();
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+			onWriteError,
+			onWriteRecovered,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(setItem).toHaveBeenCalledTimes(1);
+
+		// 1 s, 2 s, 4 s and then 4 s again (capped), with no new edit in between.
+		vi.advanceTimersByTime(999);
+		expect(setItem).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(1);
+		expect(setItem).toHaveBeenCalledTimes(2);
+		vi.advanceTimersByTime(1999);
+		expect(setItem).toHaveBeenCalledTimes(2);
+		vi.advanceTimersByTime(1);
+		expect(setItem).toHaveBeenCalledTimes(3);
+		vi.advanceTimersByTime(3999);
+		expect(setItem).toHaveBeenCalledTimes(3);
+		vi.advanceTimersByTime(1);
+		expect(setItem).toHaveBeenCalledTimes(4);
+		vi.advanceTimersByTime(4000);
+		expect(setItem).toHaveBeenCalledTimes(5);
+
+		// A whole streak of failures is reported once.
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+
+		failure.active = false;
+		vi.advanceTimersByTime(4000);
+
+		expect(setItem).toHaveBeenCalledTimes(6);
+		expect(values.get("canvas")).toBe('{"state":{"count":1}}');
+		expect(onWriteRecovered).toHaveBeenCalledTimes(1);
+		expect(onWriteRecovered).toHaveBeenCalledWith("canvas");
+
+		// Nothing is left pending, so the retry loop stops.
+		vi.advanceTimersByTime(60_000);
+		expect(setItem).toHaveBeenCalledTimes(6);
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+	});
+
+	it("writes the newest value when an edit arrives during a failure streak", () => {
+		const { storage, values, setItem, failure } = createFailingStorage();
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+			onWriteError,
+			onWriteRecovered,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+
+		debounced.setItem("canvas", { state: { count: 2 } });
+		vi.advanceTimersByTime(DELAY_MS);
+
+		expect(setItem).toHaveBeenCalledTimes(2);
+		expect(setItem).toHaveBeenLastCalledWith(
+			"canvas",
+			'{"state":{"count":2}}'
+		);
+		// Same streak: the failure is not reported again.
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+		expect(debounced.getItem("canvas")).toEqual({ state: { count: 2 } });
+
+		failure.active = false;
+		debounced.flush();
+
+		expect(values.get("canvas")).toBe('{"state":{"count":2}}');
+		expect(onWriteRecovered).toHaveBeenCalledTimes(1);
+	});
+
+	it("retries a pending failed value on a page lifecycle flush", () => {
+		const { storage, values, failure } = createFailingStorage();
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+			onWriteError,
+			onWriteRecovered,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(values.has("canvas")).toBe(false);
+
+		failure.active = false;
+		window.dispatchEvent(new Event("pagehide"));
+
+		expect(values.get("canvas")).toBe('{"state":{"count":1}}');
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+		expect(onWriteRecovered).toHaveBeenCalledTimes(1);
+	});
+
+	it("drops a still failing value on cancel and stops retrying", () => {
+		const { storage, setItem, failure } = createFailingStorage();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(setItem).toHaveBeenCalledTimes(1);
+
+		debounced.cancel();
+
+		expect(debounced.getItem("canvas")).toBeNull();
+
+		failure.active = false;
+		vi.advanceTimersByTime(60_000);
+		expect(setItem).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not report anything when the first write succeeds", () => {
+		const { storage, values } = createFailingStorage();
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			onWriteError,
+			onWriteRecovered,
+		});
+
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+
+		expect(values.get("canvas")).toBe('{"state":{"count":1}}');
+		expect(onWriteError).not.toHaveBeenCalled();
+		expect(onWriteRecovered).not.toHaveBeenCalled();
+	});
+
+	it("stops listening to the page lifecycle after dispose", () => {
+		const { storage, setItem } = createFailingStorage();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+		});
+
+		debounced.setItem("canvas", { state: { count: 1 } });
+		debounced.dispose();
+		window.dispatchEvent(new Event("pagehide"));
+
+		expect(setItem).not.toHaveBeenCalled();
+	});
+});

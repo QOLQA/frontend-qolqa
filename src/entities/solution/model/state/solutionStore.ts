@@ -39,6 +39,13 @@ export type SolutionStore = {
 	onEdgesChange: (changes: EdgeChange[]) => void;
 	_hasHydrated: boolean;
 	setHasHydrated: (hasHydrated: boolean) => void;
+	/**
+	 * True while the last canvas write to `localStorage` keeps failing, so the UI
+	 * can warn that edits are not being persisted. UI state only: it is never
+	 * stored (see `partialize`).
+	 */
+	canvasPersistenceFailed: boolean;
+	setCanvasPersistenceFailed: (failed: boolean) => void;
 };
 
 /**
@@ -57,10 +64,22 @@ export type PersistedCanvasState = {
  * Canvas persistence: unsaved canvas edits are restored after a reload, so this
  * storage is a feature. It debounces the write so a drag frame does not
  * serialize and write nodes, edges and every saved version, and it flushes on
- * pagehide / hidden / beforeunload so nothing pending is lost.
+ * pagehide / hidden / beforeunload so nothing pending is lost. A write the
+ * browser rejects (quota, blocked storage) stays pending and is retried, and
+ * the failure is surfaced through the store so the user is warned instead of
+ * losing edits silently.
  */
-export const canvasPersistStorage =
-	createDebouncedJSONStorage<PersistedCanvasState>(() => localStorage);
+export const canvasPersistStorage = createDebouncedJSONStorage<PersistedCanvasState>(
+	() => localStorage,
+	{
+		// `useSolutionStore` is initialized before this callback can run; the
+		// store cannot hold the storage reference itself (persist needs it).
+		onWriteError: () =>
+			useSolutionStore.getState().setCanvasPersistenceFailed(true),
+		onWriteRecovered: () =>
+			useSolutionStore.getState().setCanvasPersistenceFailed(false),
+	}
+);
 
 export const useSolutionStore = create<SolutionStore>()(
 	persist(
@@ -155,6 +174,9 @@ export const useSolutionStore = create<SolutionStore>()(
 			},
 			_hasHydrated: false,
 			setHasHydrated: (hasHydrated) => set({ _hasHydrated: hasHydrated }),
+			canvasPersistenceFailed: false,
+			setCanvasPersistenceFailed: (failed) =>
+				set({ canvasPersistenceFailed: failed }),
 		})),
 		{
 			name: "canvas-storage",

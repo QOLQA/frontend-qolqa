@@ -131,6 +131,7 @@ describe("canvas store persistence", () => {
 			versions: [],
 			selectedVersionId: "",
 			loadedSolutionId: null,
+			canvasPersistenceFailed: false,
 		});
 	});
 
@@ -222,6 +223,47 @@ describe("canvas store persistence", () => {
 				(node) => node.id === draggedNode.id
 			)?.position
 		).toEqual(lastFramePosition());
+	});
+
+	it("keeps the latest canvas state pending while writes fail and clears the failure flag once a write succeeds", () => {
+		const originalSetItem = Storage.prototype.setItem;
+		const failure = { active: true };
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+			this: Storage,
+			key: string,
+			value: string
+		) {
+			if (failure.active) {
+				throw new DOMException("Quota exceeded", "QuotaExceededError");
+			}
+			originalSetItem.call(this, key, value);
+		});
+
+		seedStore();
+		applyDragFrames();
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(false);
+
+		vi.advanceTimersByTime(DEBOUNCE_MS);
+
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(true);
+		expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+		// Nothing was dropped: the failed snapshot is still pending, so a reload
+		// inside this window would still restore the unsaved edits.
+		expect(canvasPersistStorage.getItem(STORAGE_KEY)).toMatchObject({
+			state: { loadedSolutionId: "solution_persist" },
+		});
+
+		failure.active = false;
+		vi.advanceTimersByTime(DEBOUNCE_MS);
+
+		expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(false);
+		const persisted = readPersistedCanvas();
+		expect(
+			persisted.state.nodes.find((node) => node.id === draggedNode.id)
+				?.position
+		).toEqual(lastFramePosition());
+		// The failure flag is UI state, never part of the stored canvas.
+		expect(persisted.state).not.toHaveProperty("canvasPersistenceFailed");
 	});
 
 	it("restores unsaved canvas edits from localStorage after a reload", async () => {
