@@ -32,9 +32,10 @@ interface UseTableNodeContentProps {
  * (`onEdgesChange`), never on a node drag or select.
  */
 export const useTableNodeContent = ({ id, data }: UseTableNodeContentProps) => {
-	const { editNode, edges, setEdges, removeNode } = useSolutionStore(
+	const { editNode, editNodes, edges, setEdges, removeNode } = useSolutionStore(
 		useShallow((state) => ({
 			editNode: state.editNode,
+			editNodes: state.editNodes,
 			edges: state.edges,
 			setEdges: state.setEdges,
 			removeNode: state.removeNode,
@@ -46,7 +47,7 @@ export const useTableNodeContent = ({ id, data }: UseTableNodeContentProps) => {
 	const { handleNodeRemove } = useTableConnect({
 		getNodes: getStoreNodes,
 		edges,
-		editNode,
+		editNodes,
 		setEdges,
 	});
 

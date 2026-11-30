@@ -66,7 +66,19 @@ describe("useDeleteTable", () => {
 
 		expect(removeNode).toHaveBeenCalledWith(ROOT_ID);
 		expect(editNode).not.toHaveBeenCalled();
-		expect(handleNodeRemove).toHaveBeenCalledWith(ROOT_ID, buildNodes());
+		// `handleNodeRemove` reads the live nodes, so it runs while the node that
+		// owns the edges is still there.
+		expect(handleNodeRemove).toHaveBeenCalledWith(ROOT_ID);
+	});
+
+	it("removes the connections while the table is still in the store", () => {
+		const handleDeleteTable = act();
+
+		handleDeleteTable(ROOT_ID);
+
+		expect(handleNodeRemove.mock.invocationCallOrder[0]).toBeLessThan(
+			removeNode.mock.invocationCallOrder[0] as number
+		);
 	});
 
 	it("removes a nested table by editing its root node", () => {
@@ -78,7 +90,7 @@ describe("useDeleteTable", () => {
 		const [calledNodeId, updatedNode] = editNode.mock.calls[0];
 		expect(calledNodeId).toBe(ROOT_ID);
 		expect((updatedNode.data as TableData).nestedTables).toHaveLength(0);
-		expect(handleNodeRemove).toHaveBeenCalledWith(NESTED_ID, buildNodes());
+		expect(handleNodeRemove).toHaveBeenCalledWith(NESTED_ID);
 	});
 
 	it("does nothing when the table does not exist", () => {

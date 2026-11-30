@@ -27,6 +27,9 @@ export {
 	getNextAvailableSubmodelIndex,
 	updateNestedSubmodelIndex,
 	updateSubmodelIndexInTable,
-	buildGraph,
-	updateSubmodelIndexInNodes,
+	collectSubmodelIndexUpdates,
+} from "./connection-operations";
+export type {
+	SubmodelIndexAssignment,
+	SubmodelIndexUpdates,
 } from "./connection-operations";

@@ -1,28 +1,40 @@
 import { useCallback } from "react";
 import type { Edge, Connection, Node } from "@xyflow/react";
-import type { TableData } from "@fsd/entities/solution";
+import type { SolutionStore, TableData } from "@fsd/entities/solution";
 import type { GetNodes } from "./store-nodes";
 import {
-	buildGraph,
+	collectSubmodelIndexUpdates,
 	existsConnection,
-	getNextAvailableSubmodelIndex,
-	updateSubmodelIndexInNodes,
-	updateSubmodelIndexInTable,
 } from "@fsd/entities/table/lib";
+
+type EditNodes = SolutionStore["editNodes"];
 
 interface UseTableConnectProps {
 	getNodes: GetNodes;
 	edges: Edge[];
-	editNode: (nodeId: string, newNode: Node<TableData>) => void;
+	editNodes: EditNodes;
 	addEdge?: (edge: Edge) => void;
 	setEdges: (edges: Edge[]) => void;
 	onError?: () => void;
 }
 
+const withColumns = (
+	node: Node<TableData>,
+	columns: TableData["columns"]
+): Node<TableData> => ({ ...node, data: { ...node.data, columns } });
+
+/**
+ * Connection operations of the canvas.
+ *
+ * Every operation writes the affected nodes through a single `editNodes` call:
+ * the canvas re-renders once per store write, so the previous `editNode` per
+ * submodel sibling made connect, disconnect and removal cost one re-render per
+ * affected table (S13).
+ */
 export const useTableConnect = ({
 	getNodes,
 	edges,
-	editNode,
+	editNodes,
 	addEdge,
 	setEdges,
 	onError,
@@ -39,152 +51,126 @@ export const useTableConnect = ({
 
 			if (!sourceNode || !targetNode) return;
 
-			if (!existsConnection(sourceNode.data, targetNode.data)) {
-				const sourceSubmodelIndex = sourceNode.data.submodelIndex;
-				const targetSubmodelIndex = targetNode.data.submodelIndex;
-
-				let updatedSourceNode = structuredClone(sourceNode);
-				updatedSourceNode.data.columns.push({
-					id: `e-${updatedSourceNode.id}-${targetNode.id}`,
-					name: `${targetNode.data.label}_id`,
-					type: "FOREIGN_KEY",
-				});
-
-				nodes.forEach((node) => {
-					if (
-						node.id !== sourceNode.id &&
-						node.data.submodelIndex === sourceSubmodelIndex
-					) {
-						let updatedNode = structuredClone(node);
-						updatedNode = updateSubmodelIndexInTable(
-							targetSubmodelIndex ?? 0,
-							updatedNode
-						);
-						editNode(node.id, updatedNode);
-					}
-				});
-
-				updatedSourceNode = updateSubmodelIndexInTable(
-					targetSubmodelIndex ?? 0,
-					updatedSourceNode
-				);
-				editNode(sourceNode.id, updatedSourceNode);
-
-				const newEdge: Edge = {
-					id: `e-${sourceNode.id}-${targetNode.id}`,
-					source: sourceNode.id,
-					target: targetNode.id,
-				};
-
-				addEdge?.(newEdge);
-			} else {
+			if (existsConnection(sourceNode.data, targetNode.data)) {
 				onError?.();
+				return;
 			}
+
+			const newEdge: Edge = {
+				id: `e-${sourceNode.id}-${targetNode.id}`,
+				source: sourceNode.id,
+				target: targetNode.id,
+			};
+			const mergedSubmodelIndex = targetNode.data.submodelIndex ?? 0;
+			const updates = collectSubmodelIndexUpdates(
+				nodes,
+				[...edges, newEdge],
+				[{ nodeId: targetNode.id, submodelIndex: mergedSubmodelIndex }]
+			);
+
+			const updatedSource = updates.get(sourceNode.id) ?? sourceNode;
+			updates.set(
+				sourceNode.id,
+				withColumns(updatedSource, [
+					...updatedSource.data.columns,
+					{
+						id: `e-${sourceNode.id}-${targetNode.id}`,
+						name: `${targetNode.data.label}_id`,
+						type: "FOREIGN_KEY",
+					},
+				])
+			);
+
+			editNodes(updates);
+			addEdge?.(newEdge);
 		},
-		[addEdge, getNodes, editNode, onError]
+		[addEdge, edges, editNodes, getNodes, onError]
 	);
 
 	const handleDisconnect = useCallback(
-		async (edgeId: string, currentNodes: Node<TableData>[]) => {
-			const edge = edges.find((e) => e.id === edgeId);
+		(edgeId: string) => {
+			const edge = edges.find((current) => current.id === edgeId);
 			if (!edge) return;
 
-			const sourceNode = currentNodes.find(
+			const nodes = getNodes();
+			const sourceNode = nodes.find(
 				(node) => node.id === edge.source
 			) as Node<TableData>;
-			const targetNode = currentNodes.find(
+			const targetNode = nodes.find(
 				(node) => node.id === edge.target
 			) as Node<TableData>;
 
-			const filteredEdges = edges.filter((e) => e.id !== edgeId);
+			const filteredEdges = edges.filter((current) => current.id !== edgeId);
 			setEdges(filteredEdges);
 
 			if (!sourceNode || !targetNode) return;
 
-			const updatedSourceNode = structuredClone(sourceNode);
-			updatedSourceNode.data.columns = updatedSourceNode.data.columns.filter(
-				(col) => col.id !== `e-${sourceNode.id}-${targetNode.id}`
-			);
+			// The source side may have been left without a path back to the rest of
+			// the diagram: it becomes a submodel of its own with an unused index.
+			const updates = collectSubmodelIndexUpdates(nodes, filteredEdges, [
+				{ nodeId: sourceNode.id, freshIndex: true },
+			]);
 
-			editNode(sourceNode.id, updatedSourceNode);
-
-			const updatedNodes = currentNodes.map((node) =>
-				node.id === sourceNode.id ? updatedSourceNode : node
+			const foreignKeyColumnId = `e-${sourceNode.id}-${targetNode.id}`;
+			const updatedSource = updates.get(sourceNode.id) ?? sourceNode;
+			const remainingColumns = updatedSource.data.columns.filter(
+				(column) => column.id !== foreignKeyColumnId
 			);
+			if (remainingColumns.length !== updatedSource.data.columns.length) {
+				updates.set(
+					sourceNode.id,
+					withColumns(updatedSource, remainingColumns)
+				);
+			}
 
-			const submodelIndex = getNextAvailableSubmodelIndex(updatedNodes);
-			const graph = buildGraph(filteredEdges);
-			updateSubmodelIndexInNodes(
-				updatedNodes,
-				submodelIndex,
-				graph,
-				sourceNode.id,
-				editNode
-			);
+			if (updates.size > 0) editNodes(updates);
 		},
-		[edges, editNode, setEdges]
+		[edges, editNodes, getNodes, setEdges]
 	);
 
 	const handleNodeRemove = useCallback(
-		async (nodeId: string, currentNodes: Node<TableData>[]) => {
-			const nodeToRemove = currentNodes.find((node) => node.id === nodeId);
+		(nodeId: string) => {
+			const nodes = getNodes();
+			const nodeToRemove = nodes.find((node) => node.id === nodeId);
+			// A nested table id has no node of its own and no edges: nothing to move.
 			if (!nodeToRemove) return;
 
 			const connectedEdges = edges.filter(
 				(edge) => edge.source === nodeId || edge.target === nodeId
 			);
+			if (connectedEdges.length === 0) return;
 
 			const filteredEdges = edges.filter(
 				(edge) => edge.source !== nodeId && edge.target !== nodeId
 			);
-			setEdges(filteredEdges);
+			const remainingNodes = nodes.filter((node) => node.id !== nodeId);
 
-			for (const edge of connectedEdges) {
-				const otherNodeId = edge.source === nodeId ? edge.target : edge.source;
-				const otherNode = currentNodes.find((node) => node.id === otherNodeId);
+			// The neighbours of the removed table may now belong to different
+			// components; each one gets an unused index, computed once over the
+			// final graph instead of one breadth-first walk per neighbour.
+			const updates = collectSubmodelIndexUpdates(
+				remainingNodes,
+				filteredEdges,
+				connectedEdges.map((edge) => ({
+					nodeId: edge.source === nodeId ? edge.target : edge.source,
+					freshIndex: true as const,
+				}))
+			);
 
-				if (otherNode) {
-					const updatedNode = structuredClone(otherNode);
-					updatedNode.data.columns = updatedNode.data.columns.filter(
-						(col) => col.id !== `e-${otherNode.id}-${nodeId}`
-					);
-
-					editNode(otherNode.id, updatedNode);
-				}
-			}
-
-			const remainingNodes = currentNodes.filter((node) => node.id !== nodeId);
-			const updatedNodes = remainingNodes.map((node) => {
-				const updatedNode = structuredClone(node);
-				updatedNode.data.columns = updatedNode.data.columns.filter(
-					(col) => !col.id.includes(`-${nodeId}`)
+			// Columns that referenced the removed table are gone with it.
+			for (const node of remainingNodes) {
+				const updated = updates.get(node.id) ?? node;
+				const remainingColumns = updated.data.columns.filter(
+					(column) => !column.id.includes(`-${nodeId}`)
 				);
-				return updatedNode;
-			});
-
-			const graph = buildGraph(filteredEdges);
-
-			if (updatedNodes.length > 0) {
-				const nodesToUpdate = updatedNodes.filter((node) => {
-					return connectedEdges.some(
-						(edge) => edge.source === node.id || edge.target === node.id
-					);
-				});
-
-				let submodelIndex = getNextAvailableSubmodelIndex(updatedNodes) - 1;
-				for (const node of nodesToUpdate) {
-					await updateSubmodelIndexInNodes(
-						updatedNodes,
-						submodelIndex,
-						graph,
-						node.id,
-						editNode
-					);
-					submodelIndex = submodelIndex + 1;
-				}
+				if (remainingColumns.length === updated.data.columns.length) continue;
+				updates.set(node.id, withColumns(updated, remainingColumns));
 			}
+
+			setEdges(filteredEdges);
+			if (updates.size > 0) editNodes(updates);
 		},
-		[edges, editNode, setEdges]
+		[edges, editNodes, getNodes, setEdges]
 	);
 
 	return { handleConnect, handleDisconnect, handleNodeRemove };

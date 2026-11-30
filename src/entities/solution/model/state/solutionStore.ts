@@ -32,6 +32,12 @@ export type SolutionStore = {
 	addNode: (node: Node<TableData>) => void;
 	addEdge: (edge: Edge) => void;
 	editNode: (nodeId: string, newNode: Node<TableData>) => void;
+	/**
+	 * Replaces several nodes in one write (one notification, so one canvas
+	 * re-render) instead of one `editNode` per affected node. Unknown ids are
+	 * ignored, and a batch that would change nothing does not notify at all.
+	 */
+	editNodes: (updates: ReadonlyMap<string, Node<TableData>>) => void;
 	removeNode: (nodeId: string) => void;
 	removeEdge: (edgeId: string) => void;
 	editEdge: (edgeId: string, newEdge: Edge) => void;
@@ -143,6 +149,21 @@ export const useSolutionStore = create<SolutionStore>()(
 						state.nodes[index] = newNode;
 					}
 				});
+			},
+			editNodes: (updates) => {
+				if (updates.size === 0) return;
+
+				const { nodes } = get();
+				let changed = false;
+				const nextNodes = nodes.map((node) => {
+					const updated = updates.get(node.id);
+					if (!updated || updated === node) return node;
+					changed = true;
+					return updated;
+				});
+				if (!changed) return;
+
+				set({ nodes: nextNodes });
 			},
 			removeNode: (nodeId) => {
 				set((state) => {

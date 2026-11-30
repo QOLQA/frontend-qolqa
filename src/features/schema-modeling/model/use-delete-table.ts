@@ -9,7 +9,7 @@ interface UseDeleteTableParams {
 	getNodes: GetNodes;
 	editNode: (nodeId: string, newNode: Node<TableData>) => void;
 	removeNode: (nodeId: string) => void;
-	handleNodeRemove: (nodeId: string, currentNodes: Node<TableData>[]) => void;
+	handleNodeRemove: (nodeId: string) => void;
 }
 
 export const useDeleteTable = ({
@@ -25,8 +25,10 @@ export const useDeleteTable = ({
 			if (!rootNode) return;
 
 			if (rootNode.id === tableId) {
+				// Before the node leaves the store: `handleNodeRemove` reads the live
+				// nodes and needs the removed table to find its edges and neighbours.
+				handleNodeRemove(tableId);
 				removeNode(tableId);
-				handleNodeRemove(tableId, nodes);
 				return;
 			}
 
@@ -34,7 +36,7 @@ export const useDeleteTable = ({
 				...rootNode,
 				data: removeTableFromTree(rootNode.data, tableId),
 			});
-			handleNodeRemove(tableId, nodes);
+			handleNodeRemove(tableId);
 		},
 		[getNodes, editNode, removeNode, handleNodeRemove],
 	);
