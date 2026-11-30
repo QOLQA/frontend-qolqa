@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import type { Node } from "@xyflow/react";
 import { useSolutionStore, type TableData, type VersionFrontend } from "@fsd/entities/solution";
+import { canvasPersistStorage } from "@fsd/entities/solution/model/state/solutionStore";
 import { toast } from "sonner";
 import { hasUnsavedCanvasChanges } from "../../lib/canvas-changes";
 import { saveCanvas } from "../../lib/save";
@@ -245,5 +246,47 @@ describe("version changes with pending edits", () => {
 		fireEvent.click(within(screen.getByRole("listbox")).getByRole("button", { name: "project v1.0" }));
 		expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 		expect(mockSaveVersionDiagram).not.toHaveBeenCalled();
+	});
+
+	it("warns once when storage is blocked while the canvas keeps being dragged", () => {
+		canvasPersistStorage.cancel();
+		vi.useFakeTimers();
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("blocked", "SecurityError");
+		});
+
+		try {
+			render(<VersionDropdown />);
+
+			act(() => {
+				editColumn();
+			});
+			act(() => {
+				vi.advanceTimersByTime(300);
+			});
+
+			expect(useSolutionStore.getState().canvasPersistenceFailed).toBe(true);
+			expect(toast.error).toHaveBeenCalledTimes(1);
+
+			// One store change per dragged frame makes the dropdown re-render.
+			for (let frame = 0; frame < 60; frame += 1) {
+				act(() => {
+					useSolutionStore.getState().onNodesChange([
+						{
+							id: "customers",
+							type: "position",
+							dragging: true,
+							position: { x: frame * 2, y: frame },
+						},
+					]);
+				});
+			}
+
+			expect(toast.error).toHaveBeenCalledTimes(1);
+		} finally {
+			canvasPersistStorage.cancel();
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		}
 	});
 });

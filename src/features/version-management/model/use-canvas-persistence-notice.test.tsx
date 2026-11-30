@@ -63,6 +63,23 @@ describe("useCanvasPersistenceNotice", () => {
 		unmount();
 	});
 
+	it("shows one notice per failure streak even when the host re-renders", () => {
+		const { rerender, unmount } = renderHook(() => useCanvasPersistenceNotice());
+
+		act(() => {
+			useSolutionStore.setState({ canvasPersistenceFailed: true });
+		});
+		expect(toast.error).toHaveBeenCalledTimes(1);
+
+		// The host (VersionDropdown) re-renders on every canvas frame and `t`
+		// returns a new closure per render, so neither may re-fire the notice.
+		rerender();
+		rerender();
+
+		expect(toast.error).toHaveBeenCalledTimes(1);
+		unmount();
+	});
+
 	it("shows the notice again for a new streak after a recovery", () => {
 		const { unmount } = renderHook(() => useCanvasPersistenceNotice());
 

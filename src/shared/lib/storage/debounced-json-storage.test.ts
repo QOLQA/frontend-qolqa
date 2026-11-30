@@ -436,4 +436,233 @@ describe("createDebouncedJSONStorage write failures", () => {
 
 		expect(setItem).not.toHaveBeenCalled();
 	});
+
+	it("keeps one debounce timer and one retry timer while a write keeps failing", () => {
+		const { storage, setItem, failure } = createFailingStorage();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		expect(vi.getTimerCount()).toBe(1);
+
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(setItem).toHaveBeenCalledTimes(1);
+		expect(vi.getTimerCount()).toBe(1);
+
+		// An edit during the streak adds one debounce timer, never a second
+		// retry loop, and the flush that follows leaves one retry timer.
+		debounced.setItem("canvas", { state: { count: 2 } });
+		expect(vi.getTimerCount()).toBe(2);
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(vi.getTimerCount()).toBe(1);
+
+		// Still one timer after every backoff step.
+		vi.advanceTimersByTime(2000);
+		expect(vi.getTimerCount()).toBe(1);
+		vi.advanceTimersByTime(4000);
+		expect(vi.getTimerCount()).toBe(1);
+
+		try {
+			failure.active = false;
+			vi.advanceTimersByTime(4000);
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			debounced.cancel();
+		}
+	});
+
+	it("retries a failed write when the document becomes hidden", () => {
+		const { storage, values, failure } = createFailingStorage();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+		});
+		const visibility = vi
+			.spyOn(document, "visibilityState", "get")
+			.mockReturnValue("visible");
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(values.has("canvas")).toBe(false);
+
+		failure.active = false;
+		window.dispatchEvent(new Event("visibilitychange"));
+		expect(values.has("canvas")).toBe(false);
+
+		visibility.mockReturnValue("hidden");
+		window.dispatchEvent(new Event("visibilitychange"));
+		expect(values.get("canvas")).toBe('{"state":{"count":1}}');
+
+		debounced.cancel();
+	});
+
+	it("retries a failed write before unload", () => {
+		const { storage, values, failure } = createFailingStorage();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(values.has("canvas")).toBe(false);
+
+		failure.active = false;
+		window.dispatchEvent(new Event("beforeunload"));
+		expect(values.get("canvas")).toBe('{"state":{"count":1}}');
+
+		debounced.cancel();
+	});
+
+	it("reports a second failure streak after a recovery", () => {
+		const { storage, failure } = createFailingStorage();
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+			onWriteError,
+			onWriteRecovered,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		debounced.setItem("canvas", { state: { count: 2 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+
+		failure.active = false;
+		debounced.flush();
+		expect(onWriteRecovered).toHaveBeenCalledTimes(1);
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 3 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		// A new streak is a new report.
+		expect(onWriteError).toHaveBeenCalledTimes(2);
+		expect(onWriteRecovered).toHaveBeenCalledTimes(1);
+
+		debounced.cancel();
+	});
+
+	it("keeps the retry loop bounded while the storage stays blocked", () => {
+		const { storage, setItem, failure } = createFailingStorage();
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+			onWriteError,
+			onWriteRecovered,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		vi.advanceTimersByTime(60_000);
+
+		// The capped 4 s backoff means a minute of a blocked storage costs a
+		// handful of attempts, not a tight loop.
+		const retries = setItem.mock.calls.length - 1;
+		expect(retries).toBeGreaterThanOrEqual(14);
+		expect(retries).toBeLessThanOrEqual(18);
+		expect(vi.getTimerCount()).toBe(1);
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+		expect(onWriteRecovered).not.toHaveBeenCalled();
+
+		debounced.cancel();
+	});
+
+	it("does not report or retry when the storage cannot be resolved (server render)", () => {
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(
+			() => {
+				throw new ReferenceError("localStorage is not defined");
+			},
+			{
+				delayMs: DELAY_MS,
+				retryDelaysMs: RETRY_DELAYS_MS,
+				onWriteError,
+				onWriteRecovered,
+			}
+		);
+
+		debounced.setItem("canvas", { state: { count: 1 } });
+		expect(() => vi.advanceTimersByTime(60_000)).not.toThrow();
+
+		expect(onWriteError).not.toHaveBeenCalled();
+		expect(onWriteRecovered).not.toHaveBeenCalled();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("does not loop with an empty retry schedule but still retries on the next flush", () => {
+		const { storage, values, failure } = createFailingStorage();
+		const onWriteError = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: [],
+			onWriteError,
+		});
+
+		failure.active = true;
+		debounced.setItem("canvas", { state: { count: 1 } });
+		vi.advanceTimersByTime(DELAY_MS);
+		expect(vi.getTimerCount()).toBe(0);
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+
+		failure.active = false;
+		debounced.flush();
+		expect(values.get("canvas")).toBe('{"state":{"count":1}}');
+
+		debounced.cancel();
+	});
+
+	it("does not let a failing name block another name", () => {
+		const values = new Map<string, string>();
+		const failure = { active: true };
+		const storage: StateStorage = {
+			getItem: (name) => values.get(name) ?? null,
+			setItem: (name, value) => {
+				if (name === "failing" && failure.active) {
+					throw new DOMException("blocked", "SecurityError");
+				}
+				values.set(name, value);
+			},
+			removeItem: (name) => {
+				values.delete(name);
+			},
+		};
+		const onWriteError = vi.fn();
+		const onWriteRecovered = vi.fn();
+		const debounced = createDebouncedJSONStorage<Payload>(() => storage, {
+			delayMs: DELAY_MS,
+			retryDelaysMs: RETRY_DELAYS_MS,
+			onWriteError,
+			onWriteRecovered,
+		});
+
+		debounced.setItem("failing", { state: { count: 1 } });
+		debounced.setItem("healthy", { state: { count: 2 } });
+		vi.advanceTimersByTime(DELAY_MS);
+
+		expect(values.get("healthy")).toBe('{"state":{"count":2}}');
+		expect(values.has("failing")).toBe(false);
+		expect(onWriteError).toHaveBeenCalledTimes(1);
+		expect(onWriteError).toHaveBeenCalledWith(expect.anything(), "failing");
+
+		failure.active = false;
+		vi.advanceTimersByTime(RETRY_DELAYS_MS[0]);
+
+		expect(values.get("failing")).toBe('{"state":{"count":1}}');
+		expect(onWriteRecovered).toHaveBeenCalledTimes(1);
+		expect(onWriteRecovered).toHaveBeenCalledWith("failing");
+		expect(vi.getTimerCount()).toBe(0);
+	});
 });
