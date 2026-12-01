@@ -1,15 +1,15 @@
 "use client";
 
 import { useDiagramSessionHydration } from "@fsd/features/schema-modeling";
-import { AnalysisDashboard } from "@fsd/widgets/analysis-dashboard";
-import { AnalysisHeader } from "@fsd/widgets/analysis-header";
+import { ComparisonDashboard } from "@fsd/widgets/comparison-dashboard";
+import { ComparisonHeader } from "@fsd/widgets/comparison-header";
 import type {
 	CompletudeChartRow,
 	MetricChartRow,
 } from "@fsd/features/version-comparison";
 import type { VersionFrontend } from "@fsd/entities/solution";
 
-interface AnalysisPageProps {
+interface ComparisonPageProps {
 	loaderData: {
 		name: string;
 		solutionId: string;
@@ -21,7 +21,7 @@ interface AnalysisPageProps {
 	};
 }
 
-export function AnalysisPage({ loaderData }: AnalysisPageProps) {
+export function ComparisonPage({ loaderData }: ComparisonPageProps) {
 	useDiagramSessionHydration({
 		solutionId: loaderData.solutionId,
 		versions: loaderData.versions,
@@ -30,9 +30,9 @@ export function AnalysisPage({ loaderData }: AnalysisPageProps) {
 
 	return (
 		<div className="flex flex-col h-screen w-screen z-50 overflow-hidden">
-			<AnalysisHeader title={loaderData.name} />
+			<ComparisonHeader title={loaderData.name} />
 			<div className="h-full w-full overflow-hidden bg-secondary-gray px-3 pb-3 ">
-				<AnalysisDashboard
+				<ComparisonDashboard
 					metricsChartData={loaderData.metricsChartData}
 					completudeChartData={loaderData.completudeChartData}
 				/>

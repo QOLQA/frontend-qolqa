@@ -57,7 +57,7 @@ export function ModelingPage({ loaderData }: ModelingPageProps) {
 				aditionalToTitle: {
 					type: "button",
 					onClick: () => {
-						router.push(`/projects/${diagramId}/analysis`);
+						router.push(`/projects/${diagramId}/comparison`);
 					},
 					titleButton: "Compare schemas",
 				},

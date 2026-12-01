@@ -15,7 +15,7 @@ import { useAnalysisChartData } from "./use-analysis-chart-data";
  * submodel. Moving their computation into the one-pass summary must not change
  * a single value of the rows it renders.
  *
- * Since T5 those rows are computed in the analysis page loader and handed to
+ * Since T5 those rows are computed in the comparison page loader and handed to
  * the hook, so the hook receives them instead of reading the stores; the
  * expected values below are the same ones it produced before the move.
  */
@@ -69,7 +69,7 @@ const queries = [
 	createMockQuery("q3", ["missing_collection"]),
 ];
 
-/** Rows as the analysis page loader builds them for these versions/queries. */
+/** Rows as the comparison page loader builds them for these versions/queries. */
 function renderAnalysisChartData() {
 	const rows = buildAnalysisChartRows([wholeVersion, emptyVersion], queries);
 	return renderHook(() => useAnalysisChartData(rows));

@@ -41,7 +41,7 @@ flowchart TB
     routeLogin["app/login/page.tsx"]
     routeModels["app/models/page.tsx"]
     routeCanva["app/models/[diagramId]/modeling/page.tsx"]
-    routeAnalysis["app/models/[diagramId]/analysis/page.tsx"]
+    routeAnalysis["app/models/[diagramId]/comparison/page.tsx"]
     routeError["app/error.tsx"]
   end
 
@@ -52,7 +52,7 @@ flowchart TB
     pageLogin["pages/login\n(LoginPage)"]
     pageProjects["pages/projects\n(ProjectsPage + getSolutions.server)"]
     pageCanva["pages/modeling\n(ModelingPage + getDiagramData.server)"]
-    pageAnalysis["pages/analysis\n(AnalysisPage + getAnalysisData.server)"]
+    pageAnalysis["pages/comparison\n(ComparisonPage + getComparisonData.server)"]
   end
 
   %% ======================
@@ -175,8 +175,8 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  pageAnalysis["pages/analysis\n(AnalysisPage composes layout)"] --> featAnalysis["features/version-comparison\n(hooks + types)"]
-  pageAnalysis --> widgetAnalysisDash["widgets/analysis-dashboard\n(AnalysisDashboard)"]
+  pageAnalysis["pages/comparison\n(ComparisonPage composes layout)"] --> featAnalysis["features/version-comparison\n(hooks + types)"]
+  pageAnalysis --> widgetAnalysisDash["widgets/comparison-dashboard\n(ComparisonDashboard)"]
   pageAnalysis --> featModelingSolution["features/schema-modeling\n(useDiagramSessionHydration + store)"]
   pageAnalysis --> sharedApiServer["@fsd/shared/api/server\n(getAuthenticatedSolution)"]
 

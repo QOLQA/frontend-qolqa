@@ -14,7 +14,7 @@ import { buildAnalysisChartRows } from "../lib/build-analysis-chart-rows";
 import { useAnalysisChartData } from "./use-analysis-chart-data";
 
 /**
- * The saved-version metrics are computed in the analysis page loader (T5), so
+ * The saved-version metrics are computed in the comparison page loader (T5), so
  * the dashboard hook must not recompute them: it only filters the rows it
  * receives. Counting uses the hoisted `vi.mock` + counter pattern of
  * `metrics-recompute.test.tsx`, because the row values are plain numbers whose

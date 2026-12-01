@@ -32,7 +32,7 @@ function CompletudeUnavailableNotice() {
 	);
 }
 
-export function AnalysisDashboard({
+export function ComparisonDashboard({
 	metricsChartData: serverMetricsChartData,
 	completudeChartData: serverCompletudeChartData,
 }: AnalysisChartRows) {

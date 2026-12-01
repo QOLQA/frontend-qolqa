@@ -2,7 +2,7 @@ import { serverFetchWithAuth } from "@fsd/shared/api/server";
 import type { Query } from "@fsd/entities/solution";
 
 /**
- * Server-driven read: the analysis page loader needs the solution queries
+ * Server-driven read: the comparison page loader needs the solution queries
  * before its first render, so it reads them with the server auth cookie
  * instead of the `/api` BFF proxy the interactive editor uses
  * (`./queries.ts`).

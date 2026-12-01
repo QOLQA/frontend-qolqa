@@ -346,7 +346,7 @@ export const TOUR_STEPS: TourStep[] = [
 	{
 		id: "analysisCharts",
 		chapter: 9,
-		route: "analysis",
+		route: "comparison",
 		target: "analysis-charts",
 		placement: "bottom",
 		manual: true,
@@ -354,14 +354,14 @@ export const TOUR_STEPS: TourStep[] = [
 	{
 		id: "analysisTable",
 		chapter: 9,
-		route: "analysis",
+		route: "comparison",
 		target: "analysis-table",
 		placement: "top",
 		manual: true,
 		advanceOnClick: tourSelector("analysis-row-select"),
 	},
 
-	{ id: "finish", chapter: 10, route: "analysis" },
+	{ id: "finish", chapter: 10, route: "comparison" },
 ];
 
 export const TOUR_CHAPTERS = [

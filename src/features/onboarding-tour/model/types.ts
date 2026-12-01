@@ -5,7 +5,7 @@ export type TourStatus =
 	| "completed"
 	| "dismissed";
 
-export type TourRoute = "modeling" | "analysis";
+export type TourRoute = "modeling" | "comparison";
 
 export type TourPlacement = "top" | "bottom" | "left" | "right";
 

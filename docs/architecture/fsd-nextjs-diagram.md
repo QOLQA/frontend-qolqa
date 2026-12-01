@@ -10,7 +10,7 @@ flowchart TB
     routeLogin["/login page.tsx"]
     routeModels["/models page.tsx"]
     routeCanva["/models/[diagramId]/modeling page.tsx"]
-    routeAnalysis["/models/[diagramId]/analysis page.tsx"]
+    routeAnalysis["/models/[diagramId]/comparison page.tsx"]
     routeError["error.tsx"]
     routeNotFound["not-found.tsx"]
   end
@@ -19,7 +19,7 @@ flowchart TB
     pageLogin["login\nLoginPage"]
     pageProjects["projects\nProjectsPage + getSolutions.server"]
     pageCanva["modeling\nModelingPage + getDiagramData.server"]
-    pageAnalysis["analysis\nAnalysisPage + getAnalysisData.server"]
+    pageAnalysis["analysis\nComparisonPage + getComparisonData.server"]
   end
 
   subgraph FSDFeatures ["Capa FSD: features (src/features) — acciones de usuario"]

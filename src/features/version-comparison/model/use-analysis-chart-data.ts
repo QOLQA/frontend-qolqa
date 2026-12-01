@@ -5,7 +5,7 @@ import type { AnalysisChartRows } from "../lib/build-analysis-chart-rows";
 import type { CompletudeChartRow, MetricChartRow } from "./types";
 
 /**
- * Dashboard view state over the chart rows the analysis page loader already
+ * Dashboard view state over the chart rows the comparison page loader already
  * computed on the server (see `buildAnalysisChartRows`).
  *
  * The rows are an input, not a store derivation: the analysis page exposes no

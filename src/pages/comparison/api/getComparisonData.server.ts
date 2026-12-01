@@ -30,7 +30,7 @@ function isFatalReadError(error: unknown): boolean {
  * the completude as unavailable instead of falling into the error boundary
  * (T9, S8). Auth failures keep redirecting exactly as before.
  */
-export async function getAnalysisData(solutionId: string) {
+export async function getComparisonData(solutionId: string) {
 	try {
 		const [solutionResult, queriesResult] = await Promise.allSettled([
 			getSolutionRequest(solutionId),
