@@ -32,6 +32,11 @@ export function ModalDocument({ onSubmit, open, setOpen }: ModalDocumentProps) {
 		resolver: zodResolver(schema),
 	});
 
+	// `reset()` drops react-hook-form's field registry and the React Compiler memoizes
+	// `register("name")` (its only dependency is the stable `register`), so a field left
+	// mounted is never registered again and stops writing to the form values. The fields
+	// are rendered only while the modal is open, so each open remounts them and their ref
+	// re-registers them against the freshly reset form state.
 	useEffect(() => {
 		if (!open) reset();
 	}, [open, reset]);
@@ -56,26 +61,28 @@ export function ModalDocument({ onSubmit, open, setOpen }: ModalDocumentProps) {
 			open={open}
 			setOpen={setOpen}
 		>
-			<div className="my-4 flex flex-col gap-1">
-				<div className="flex justify-between items-center gap-4">
-					<label htmlFor="document-name" className="text-secondary-white shrink-0">
-						{t("modals.document.nameLabel")}
-					</label>
-					<Input
-						type="text"
-						id="document-name"
-						{...register("name")}
-						disabled={isPending}
-						aria-describedby={errors.name ? "document-name-error" : undefined}
-						className="w-full py-2 px-5 border border-gray rounded-md bg-terciary-gray focus:ring-2 focus:ring-white dark:focus:ring-blue focus:outline-none text-white"
-					/>
+			{open && (
+				<div className="my-4 flex flex-col gap-1">
+					<div className="flex justify-between items-center gap-4">
+						<label htmlFor="document-name" className="text-secondary-white shrink-0">
+							{t("modals.document.nameLabel")}
+						</label>
+						<Input
+							type="text"
+							id="document-name"
+							{...register("name")}
+							disabled={isPending}
+							aria-describedby={errors.name ? "document-name-error" : undefined}
+							className="w-full py-2 px-5 border border-gray rounded-md bg-terciary-gray focus:ring-2 focus:ring-white dark:focus:ring-blue focus:outline-none text-white"
+						/>
+					</div>
+					{errors.name && (
+						<p id="document-name-error" className="text-sm text-red-400 text-right">
+							{t("modals.document.nameRequired")}
+						</p>
+					)}
 				</div>
-				{errors.name && (
-					<p id="document-name-error" className="text-sm text-red-400 text-right">
-						{t("modals.document.nameRequired")}
-					</p>
-				)}
-			</div>
+			)}
 		</Modal>
 	);
 }

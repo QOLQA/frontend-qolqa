@@ -32,6 +32,11 @@ export function ModalAddCollection({ onSubmit, open, setOpen }: ModalAddCollecti
 		defaultValues: { name: "" },
 	});
 
+	// `reset()` drops react-hook-form's field registry and the React Compiler memoizes
+	// `register("name")` (its only dependency is the stable `register`), so a field left
+	// mounted is never registered again and stops writing to the form values. The fields
+	// are rendered only while the modal is open, so each open remounts them and their ref
+	// re-registers them against the freshly reset form state.
 	useEffect(() => {
 		if (!open) reset();
 	}, [open, reset]);
@@ -56,33 +61,35 @@ export function ModalAddCollection({ onSubmit, open, setOpen }: ModalAddCollecti
 			open={open}
 			setOpen={setOpen}
 		>
-			<>
-				<div className="flex flex-col gap-1">
-					<div className="flex justify-between items-center gap-4">
-						<label htmlFor="collection-name" className="text-secondary-white shrink-0">
-							{t("modals.createCollection.nameLabel")}
-						</label>
-						<input
-							type="text"
-							id="collection-name"
-							{...register("name")}
-							disabled={isPending}
-							aria-describedby={errors.name ? "collection-name-error" : undefined}
-							className="w-full py-2 px-5 border border-gray rounded-md bg-terciary-gray focus:ring-2 focus:ring-white dark:focus:ring-blue focus:outline-none text-white disabled:opacity-50 disabled:cursor-not-allowed"
-						/>
+			{open && (
+				<>
+					<div className="flex flex-col gap-1">
+						<div className="flex justify-between items-center gap-4">
+							<label htmlFor="collection-name" className="text-secondary-white shrink-0">
+								{t("modals.createCollection.nameLabel")}
+							</label>
+							<input
+								type="text"
+								id="collection-name"
+								{...register("name")}
+								disabled={isPending}
+								aria-describedby={errors.name ? "collection-name-error" : undefined}
+								className="w-full py-2 px-5 border border-gray rounded-md bg-terciary-gray focus:ring-2 focus:ring-white dark:focus:ring-blue focus:outline-none text-white disabled:opacity-50 disabled:cursor-not-allowed"
+							/>
+						</div>
+						{errors.name?.type === "too_small" && (
+							<p id="collection-name-error" className="text-sm text-red-400 text-right">
+								{t("modals.createCollection.nameTooShort")}
+							</p>
+						)}
 					</div>
-					{errors.name?.type === "too_small" && (
-						<p id="collection-name-error" className="text-sm text-red-400 text-right">
-							{t("modals.createCollection.nameTooShort")}
-						</p>
+					{isPending && (
+						<div className="mt-4 text-center text-sm text-gray-400">
+							{t("modals.createCollection.creating")}
+						</div>
 					)}
-				</div>
-				{isPending && (
-					<div className="mt-4 text-center text-sm text-gray-400">
-						{t("modals.createCollection.creating")}
-					</div>
-				)}
-			</>
+				</>
+			)}
 		</Modal>
 	);
 }
