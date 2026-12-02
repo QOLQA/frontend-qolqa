@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@fsd/shared/lib/classnames";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
+import { isMissingSolutionImage } from "../lib/is-missing-solution-image";
 
 interface SolutionImageProps {
 	src: string;
@@ -16,7 +17,7 @@ export function SolutionImage({ src, alt, className }: SolutionImageProps) {
 	const [imageError, setImageError] = useState(false);
 	const [imageLoading, setImageLoading] = useState(true);
 
-	if (imageError || !src) {
+	if (imageError || isMissingSolutionImage(src)) {
 		return (
 			<div
 				className={`${className} bg-primary-gray flex items-center justify-center text-gray-400`}
