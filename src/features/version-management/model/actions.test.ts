@@ -14,7 +14,6 @@ import {
 	deleteVersion,
 	duplicateVersion,
 	renameVersion,
-	saveSolutionQueriesAndImage,
 	saveVersionDiagram,
 } from "./actions";
 import { ACTION_NETWORK_ERROR_MESSAGE } from "@fsd/shared/api/action-results";
@@ -100,38 +99,6 @@ describe("version-management server actions", () => {
 				ok: false,
 				status: 400,
 				detail: "El identificador de la versión es obligatorio",
-			});
-			expect(mockServerFetchWithAuth).not.toHaveBeenCalled();
-		});
-	});
-
-	describe("saveSolutionQueriesAndImage", () => {
-		it("patches queries and the uploaded image to the solution url", async () => {
-			mockServerFetchWithAuth.mockResolvedValueOnce(emptyResponse(204));
-			const queries = [
-				{ _id: "q1", full_query: "SELECT 1", collections: [], highlighted_words: [] },
-			];
-
-			await expect(
-				saveSolutionQueriesAndImage("project", queries, "https://cdn.test/a.png"),
-			).resolves.toEqual({ ok: true, data: null });
-
-			const [endpoint, init] = callOf();
-			expect(endpoint).toBe("/solutions/project");
-			expect(init.method).toBe("PATCH");
-			expect(JSON.parse(init.body as string)).toEqual({
-				queries,
-				src_img: "https://cdn.test/a.png",
-			});
-		});
-
-		it("returns a typed failure for a blank image without calling the backend", async () => {
-			await expect(
-				saveSolutionQueriesAndImage("project", [], ""),
-			).resolves.toEqual({
-				ok: false,
-				status: 400,
-				detail: "La imagen del diagrama es obligatoria",
 			});
 			expect(mockServerFetchWithAuth).not.toHaveBeenCalled();
 		});

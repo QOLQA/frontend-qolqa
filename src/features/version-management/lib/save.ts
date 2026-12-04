@@ -1,12 +1,9 @@
-import type { Query, VersionBackend } from "@fsd/entities/solution";
+import type { VersionBackend } from "@fsd/entities/solution";
 import { loadCanva } from "./load";
 import { transformVersionToBackend } from "@fsd/entities/solution/lib/conversions";
 import { useSolutionStore } from "@fsd/entities/solution";
 import type { ActionFailure } from "@fsd/shared/api/action-results";
-import {
-	saveSolutionQueriesAndImage,
-	saveVersionDiagram,
-} from "../model/actions";
+import { saveVersionDiagram } from "../model/actions";
 
 /**
  * Server actions report expected failures as data; the editor flow keeps its
@@ -39,17 +36,4 @@ export const saveCanvas = async (
 	));
 
 	if (shouldReload) await loadCanva(diagramId, versionId);
-};
-
-export const saveSolution = async (
-	diagramId: string,
-	queries: Query[],
-	src_img: string
-) => {
-	// The image upload is a separate, skippable step: without it there is nothing
-	// new to persist for the solution document.
-	if (!src_img) return;
-
-	const result = await saveSolutionQueriesAndImage(diagramId, queries, src_img);
-	if (!result.ok) throw failureToError(result, "Failed to save solution");
 };

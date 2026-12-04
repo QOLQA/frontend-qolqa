@@ -7,25 +7,16 @@ import {
 	type TableData,
 	type VersionFrontend,
 } from "@fsd/entities/solution";
-import { useQueriesStore } from "@fsd/entities/query/model/state/queriesStore";
-import type { Query } from "@fsd/entities/solution";
 import { uploadImage } from "@fsd/shared/lib/image";
 import { toast } from "sonner";
 
-const { mockToPng } = vi.hoisted(() => ({ mockToPng: vi.fn() }));
-const {
-	mockSaveVersionDiagram,
-	mockSaveSolutionQueriesAndImage,
-} = vi.hoisted(() => ({
+const { mockSaveVersionDiagram } = vi.hoisted(() => ({
 	mockSaveVersionDiagram: vi.fn(),
-	mockSaveSolutionQueriesAndImage: vi.fn(),
 }));
 
-vi.mock("html-to-image", () => ({ toPng: mockToPng }));
 vi.mock("@fsd/shared/lib/image", () => ({ uploadImage: vi.fn() }));
 vi.mock("../../model/actions", () => ({
 	saveVersionDiagram: mockSaveVersionDiagram,
-	saveSolutionQueriesAndImage: mockSaveSolutionQueriesAndImage,
 	createEmptyVersion: vi.fn(),
 	duplicateVersion: vi.fn(),
 	deleteVersion: vi.fn(),
@@ -34,16 +25,6 @@ vi.mock("../../model/actions", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ButtonSave } from "./ButtonSave";
-
-const secureUrl = "https://cdn.test/diagram.png";
-const queries: Query[] = [
-	{
-		_id: "q1",
-		full_query: "SELECT * FROM customers",
-		collections: ["customers"],
-		highlighted_words: ["SELECT"],
-	},
-];
 
 function makeNode(): Node<TableData> {
 	return {
@@ -65,10 +46,7 @@ const clickSave = async () => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	mockToPng.mockResolvedValue("data:image/png;base64,AAA");
-	vi.mocked(uploadImage).mockResolvedValue(secureUrl);
 	mockSaveVersionDiagram.mockResolvedValue({ ok: true, data: null });
-	mockSaveSolutionQueriesAndImage.mockResolvedValue({ ok: true, data: null });
 
 	const version: VersionFrontend = {
 		_id: "v1",
@@ -83,28 +61,16 @@ beforeEach(() => {
 	state.setNodes(structuredClone(version.nodes));
 	state.setEdges([]);
 	state.setSelectedVersionId("v1");
-	useQueriesStore.getState().setQueries(queries);
 });
 
 describe("ButtonSave", () => {
-	it("uploads the canvas image first and then saves queries with it", async () => {
+	it("saves only the diagram: no screenshot and no image upload", async () => {
 		render(<ButtonSave />);
 		await clickSave();
 
-		await waitFor(() =>
-			expect(mockSaveSolutionQueriesAndImage).toHaveBeenCalledWith(
-				"project",
-				queries,
-				secureUrl,
-			),
-		);
-
-		expect(uploadImage).toHaveBeenCalledWith("data:image/png;base64,AAA", "project");
-		const uploadOrder = vi.mocked(uploadImage).mock.invocationCallOrder[0];
-		const solutionSaveOrder =
-			mockSaveSolutionQueriesAndImage.mock.invocationCallOrder[0];
-		expect(uploadOrder).toBeLessThan(solutionSaveOrder);
-		expect(toast.success).toHaveBeenCalled();
+		await waitFor(() => expect(toast.success).toHaveBeenCalled());
+		expect(mockSaveVersionDiagram).toHaveBeenCalledTimes(1);
+		expect(uploadImage).not.toHaveBeenCalled();
 	});
 
 	it("saves the diagram through the version action", async () => {
@@ -117,17 +83,6 @@ describe("ButtonSave", () => {
 		expect(solutionId).toBe("project");
 		expect(versionId).toBe("v1");
 		expect(diagram.submodels).toHaveLength(1);
-	});
-
-	it("still saves the diagram when the image upload fails", async () => {
-		vi.mocked(uploadImage).mockRejectedValueOnce(new Error("cloudinary down"));
-		render(<ButtonSave />);
-		await clickSave();
-
-		await waitFor(() => expect(mockSaveVersionDiagram).toHaveBeenCalledTimes(1));
-		expect(mockSaveSolutionQueriesAndImage).not.toHaveBeenCalled();
-		expect(toast.success).toHaveBeenCalled();
-		expect(toast.error).not.toHaveBeenCalled();
 	});
 
 	it("reports a failed save and does not claim success", async () => {
