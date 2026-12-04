@@ -196,6 +196,8 @@ export const es = {
     yourProjects: "Tus proyectos",
     lastEdited: "Última edición:",
     noImage: "Sin imagen",
+    emptyProject: "Proyecto vacío",
+    moreTables: "tablas más",
     newAttribute: "Nuevo atributo",
     addAttributes: "Agregar atributos",
     addDocuments: "Agregar documentos",

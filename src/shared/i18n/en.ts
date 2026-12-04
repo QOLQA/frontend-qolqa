@@ -193,6 +193,8 @@ export const en = {
     yourProjects: "Your projects",
     lastEdited: "Last edited:",
     noImage: "No image",
+    emptyProject: "Empty project",
+    moreTables: "more tables",
     newAttribute: "New attribute",
     addAttributes: "Add attributes",
     addDocuments: "Add documents",
