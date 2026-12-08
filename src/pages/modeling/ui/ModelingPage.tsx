@@ -51,7 +51,7 @@ export function ModelingPage({ loaderData }: ModelingPageProps) {
 				content: <QueriesPanel />,
 			},
 			{
-				title: "Statistics",
+				title: "Metrics",
 				icon: <DataPie />,
 				content: <MetricsPanel />,
 				aditionalToTitle: {

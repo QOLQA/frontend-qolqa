@@ -10,7 +10,7 @@ flowchart TB
     routeLogin["/login page.tsx"]
     routeModels["/models page.tsx"]
     routeCanva["/models/[diagramId]/modeling page.tsx"]
-    routeAnalysis["/models/[diagramId]/comparison page.tsx"]
+    routeComparison["/models/[diagramId]/comparison page.tsx"]
     routeError["error.tsx"]
     routeNotFound["not-found.tsx"]
   end
@@ -19,7 +19,7 @@ flowchart TB
     pageLogin["login\nLoginPage"]
     pageProjects["projects\nProjectsPage + getSolutions.server"]
     pageCanva["modeling\nModelingPage + getDiagramData.server"]
-    pageAnalysis["analysis\nComparisonPage + getComparisonData.server"]
+    pageComparison["comparison\nComparisonPage + getComparisonData.server"]
   end
 
   subgraph FSDFeatures ["Capa FSD: features (src/features) — acciones de usuario"]
@@ -28,8 +28,8 @@ flowchart TB
     featModelingSolution["schema-modeling\ncanvaStore, LayoutDiagram, DataBaseDiagram, useDiagramSessionHydration"]
     featSolutionVersioning["version-management\nAppHeader, load/save/duplicate, versions"]
     featQueries["query-management\nAppQueries, useQueryOperations, useTableSelection"]
-    featModelingMetrics["schema-metrics-calculation\nuseStatisticsSummary, QueryStatsGraph"]
-    featAnalysis["version-comparison\nhooks + chart types (model)"]
+    featModelingMetrics["schema-metrics-calculation\nuseMetricsSummary, QueryStatsGraph"]
+    featVersionComparison["version-comparison\nhooks + chart types (model)"]
   end
 
   subgraph FSDEntities ["Capa FSD: entities (src/entities) — dominio"]
@@ -52,7 +52,7 @@ flowchart TB
   routeLogin --> pageLogin
   routeModels --> pageProjects
   routeCanva --> pageCanva
-  routeAnalysis --> pageAnalysis
+  routeComparison --> pageComparison
   routeError --> sharedI18n
 
   pageLogin --> featAuth
@@ -63,9 +63,9 @@ flowchart TB
   pageCanva --> featQueries
   pageCanva --> featModelingMetrics
   pageCanva --> sharedApiServer
-  pageAnalysis --> featAnalysis
-  pageAnalysis --> featModelingSolution
-  pageAnalysis --> sharedApiServer
+  pageComparison --> featVersionComparison
+  pageComparison --> featModelingSolution
+  pageComparison --> sharedApiServer
 
   featAuth --> entUser
   featAuth --> sharedApi
@@ -86,8 +86,8 @@ flowchart TB
   featQueries --> sharedI18n
   featModelingMetrics --> entSolution
   featModelingMetrics --> sharedUi
-  featAnalysis --> featModelingSolution
-  featAnalysis --> sharedUi
+  featVersionComparison --> featModelingSolution
+  featVersionComparison --> sharedUi
 
   entSolution --> sharedUi
 ```

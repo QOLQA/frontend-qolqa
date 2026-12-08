@@ -1,19 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import type { AnalysisChartRows } from "../lib/build-analysis-chart-rows";
+import type { ComparisonChartRows } from "../lib/build-comparison-chart-rows";
 import type { CompletudeChartRow, MetricChartRow } from "./types";
 
 /**
  * Dashboard view state over the chart rows the comparison page loader already
- * computed on the server (see `buildAnalysisChartRows`).
+ * computed on the server (see `buildComparisonChartRows`).
  *
- * The rows are an input, not a store derivation: the analysis page exposes no
+ * The rows are an input, not a store derivation: the comparison page exposes no
  * way to edit versions or queries (only the chart selection below), so the
  * dashboard never has to recompute them on mount, and the metrics of the saved
  * versions stop being client work (T5, S4).
  */
-export function useAnalysisChartData(rows: AnalysisChartRows) {
+export function useComparisonChartData(rows: ComparisonChartRows) {
 	const [selectedSchemas, setSelectedSchemas] = useState<string[]>([]);
 	const { metricsChartData, completudeChartData } = rows;
 

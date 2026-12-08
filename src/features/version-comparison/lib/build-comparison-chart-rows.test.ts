@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { act, renderHook } from "@testing-library/react";
 import type { VersionFrontend } from "@fsd/entities/solution";
 import {
 	createMockEdge,
@@ -7,17 +6,13 @@ import {
 	createMockTableData,
 	createMockTableNode,
 } from "@fsd/entities/solution/lib/metrics/metrics.fixtures";
-import { buildAnalysisChartRows } from "../lib/build-analysis-chart-rows";
-import { useAnalysisChartData } from "./use-analysis-chart-data";
+import { buildComparisonChartRows } from "./build-comparison-chart-rows";
 
 /**
- * The analysis dashboard reads the three schema metrics per version and per
- * submodel. Moving their computation into the one-pass summary must not change
- * a single value of the rows it renders.
- *
- * Since T5 those rows are computed in the comparison page loader and handed to
- * the hook, so the hook receives them instead of reading the stores; the
- * expected values below are the same ones it produced before the move.
+ * `buildComparisonChartRows` is the row builder the comparison page runs on the
+ * server (T5). Its expected rows are the ones the client hook produced before
+ * the move, so the values the dashboard renders do not change: same fixtures,
+ * same expectations as `use-comparison-chart-data.test.ts`.
  */
 
 const nestedOrderItems = createMockTableData("order_items", {
@@ -69,17 +64,14 @@ const queries = [
 	createMockQuery("q3", ["missing_collection"]),
 ];
 
-/** Rows as the comparison page loader builds them for these versions/queries. */
-function renderAnalysisChartData() {
-	const rows = buildAnalysisChartRows([wholeVersion, emptyVersion], queries);
-	return renderHook(() => useAnalysisChartData(rows));
-}
+describe("buildComparisonChartRows", () => {
+	it("returns the metrics rows of every version and of every submodel", () => {
+		const { metricsChartData } = buildComparisonChartRows(
+			[wholeVersion, emptyVersion],
+			queries,
+		);
 
-describe("useAnalysisChartData", () => {
-	it("keeps the metrics rows of every version and of every submodel", () => {
-		const { result } = renderAnalysisChartData();
-
-		expect(result.current.metricsChartData).toEqual([
+		expect(metricsChartData).toEqual([
 			{
 				schema: "Modelo A",
 				// Nodos raíz: 1 nivel de anidamiento (1*0.4) + máximo 2 relaciones (2*0.6).
@@ -116,10 +108,13 @@ describe("useAnalysisChartData", () => {
 		]);
 	});
 
-	it("keeps the completude rows unchanged", () => {
-		const { result } = renderAnalysisChartData();
+	it("returns the completude rows of every version and of every submodel", () => {
+		const { completudeChartData } = buildComparisonChartRows(
+			[wholeVersion, emptyVersion],
+			queries,
+		);
 
-		expect(result.current.completudeChartData).toEqual([
+		expect(completudeChartData).toEqual([
 			{
 				schema: "Modelo A",
 				// 2 de 3 consultas resueltas (q1 y q2); q3 pide una colección inexistente.
@@ -143,45 +138,41 @@ describe("useAnalysisChartData", () => {
 		]);
 	});
 
-	it("keeps the filtered views in sync with the unfiltered ones", () => {
-		const { result } = renderAnalysisChartData();
+	it("reports 0 completude when the solution has no queries", () => {
+		const { completudeChartData } = buildComparisonChartRows([wholeVersion], []);
 
-		expect(result.current.filteredMetricsData).toEqual(
-			result.current.metricsChartData
-		);
-		expect(result.current.filteredCompletudeData).toEqual(
-			result.current.completudeChartData
-		);
+		expect(completudeChartData).toEqual([
+			{
+				schema: "Modelo A",
+				completude: 0,
+				submodels: [
+					{ schema: "e1", submodelIndex: 0, completude: 0 },
+					{ schema: "e2", submodelIndex: 1, completude: 0 },
+				],
+			},
+		]);
 	});
 
-	it("filters by the selected schemas", () => {
-		const { result } = renderAnalysisChartData();
-
-		act(() => {
-			result.current.setSelectedSchemas(["Modelo B"]);
+	it("returns empty chart data when the solution has no saved versions", () => {
+		expect(buildComparisonChartRows([], queries)).toEqual({
+			metricsChartData: [],
+			completudeChartData: [],
 		});
-
-		expect(result.current.filteredMetricsData.map((row) => row.schema)).toEqual([
-			"Modelo B",
-		]);
 	});
 
-	it("reports the completude as unavailable and keeps the metrics when the loader could not read the queries", () => {
-		const rows = buildAnalysisChartRows([wholeVersion, emptyVersion], null);
-		const { result } = renderHook(() => useAnalysisChartData(rows));
+	it("omits the completude rows when the queries are unavailable", () => {
+		const withQueries = buildComparisonChartRows(
+			[wholeVersion, emptyVersion],
+			queries,
+		);
+		const withoutQueries = buildComparisonChartRows(
+			[wholeVersion, emptyVersion],
+			null,
+		);
 
-		expect(result.current.completudeChartData).toBeNull();
-		expect(result.current.filteredCompletudeData).toBeNull();
-		expect(result.current.metricsChartData.map((row) => row.schema)).toEqual([
-			"Modelo A",
-			"Modelo B",
-		]);
-	});
-
-	it("keeps reporting the completude as available when the loader read the queries", () => {
-		const { result } = renderAnalysisChartData();
-
-		expect(result.current.completudeChartData).not.toBeNull();
-		expect(result.current.filteredCompletudeData).not.toBeNull();
+		// Las métricas del modelo no dependen de las consultas.
+		expect(withoutQueries.metricsChartData).toEqual(withQueries.metricsChartData);
+		// Un `null` explícito distingue "no se pudo leer" de "0% de consultas".
+		expect(withoutQueries.completudeChartData).toBeNull();
 	});
 });

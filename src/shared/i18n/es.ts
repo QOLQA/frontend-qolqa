@@ -375,7 +375,7 @@ export const es = {
       },
       metricsOpen: {
         title: "Mide tu diseño",
-        body: "Abre el panel \"Statistics\" para ver qué tan bueno es este esquema.",
+        body: "Abre el panel \"Metrics\" para ver qué tan bueno es este esquema.",
       },
       metricsQueries: {
         title: "Consultas cubiertas",
@@ -431,11 +431,11 @@ export const es = {
         title: "Compara tus versiones",
         body: "Haz clic en \"Compare schemas\" para ver todas las versiones lado a lado.",
       },
-      analysisCharts: {
+      comparisonCharts: {
         title: "Métricas por versión",
         body: "Compara tu original (pedidos referenciados) con la copia (pedidos embebidos). Embeber suele bajar el patrón de acceso y el costo de recuperación, pero sube la redundancia.\n\nA la izquierda, las métricas intrínsecas; a la derecha, qué tan bien atiende cada versión a tus consultas.",
       },
-      analysisTable: {
+      comparisonTable: {
         title: "Tabla comparativa",
         body: "Cada fila es una versión (despliégala para ver sus submodelos). Marca una fila para filtrar los gráficos y comparar solo las que te interesan.",
       },
@@ -446,8 +446,8 @@ export const es = {
     },
   },
 
-  // Analysis
-  analysis: {
+  // Comparison
+  comparison: {
     completudeUnavailable:
       "La completitud de queries no está disponible en este momento.",
   },

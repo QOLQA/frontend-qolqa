@@ -1,8 +1,8 @@
 "use client";
 
 import {
-	useAnalysisChartData,
-	type AnalysisChartRows,
+	useComparisonChartData,
+	type ComparisonChartRows,
 } from "@fsd/features/version-comparison";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import { ArrowLeft } from "lucide-react";
@@ -26,7 +26,7 @@ function CompletudeUnavailableNotice() {
 		>
 			<p className="text-[20px] font-bold text-secondary-white">Completude</p>
 			<p className="text-[16px] text-gray">
-				{t("analysis.completudeUnavailable")}
+				{t("comparison.completudeUnavailable")}
 			</p>
 		</div>
 	);
@@ -35,7 +35,7 @@ function CompletudeUnavailableNotice() {
 export function ComparisonDashboard({
 	metricsChartData: serverMetricsChartData,
 	completudeChartData: serverCompletudeChartData,
-}: AnalysisChartRows) {
+}: ComparisonChartRows) {
 	const router = useRouter();
 	const {
 		metricsChartData,
@@ -43,7 +43,7 @@ export function ComparisonDashboard({
 		filteredMetricsData,
 		filteredCompletudeData,
 		setSelectedSchemas,
-	} = useAnalysisChartData({
+	} = useComparisonChartData({
 		metricsChartData: serverMetricsChartData,
 		completudeChartData: serverCompletudeChartData,
 	});
@@ -64,7 +64,7 @@ export function ComparisonDashboard({
 
 				<div
 					className="flex flex-row w-[70%] justify-between"
-					data-tour="analysis-charts"
+					data-tour="comparison-charts"
 				>
 					<ModelIntrinsicMetrics metricsChartData={filteredMetricsData} />
 					{filteredCompletudeData === null ? (
@@ -74,7 +74,7 @@ export function ComparisonDashboard({
 					)}
 				</div>
 
-				<div className="w-[70%]" data-tour="analysis-table">
+				<div className="w-[70%]" data-tour="comparison-table">
 					<ComparativeTable
 						metricsChartData={metricsChartData}
 						completudeChartData={completudeChartData}

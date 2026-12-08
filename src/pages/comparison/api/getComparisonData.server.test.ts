@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
 import { getComparisonData } from "./getComparisonData.server";
 
 /**
- * The analysis page loader returns the chart rows the dashboard renders (T5),
+ * The comparison page loader returns the chart rows the dashboard renders (T5),
  * computed from the saved versions and the solution queries it fetches on the
  * server, plus the data it already returned. The 401/403 redirects are the
  * loader's pre-existing contract and must not move.

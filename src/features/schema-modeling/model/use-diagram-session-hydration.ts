@@ -10,7 +10,7 @@ export interface DiagramSessionLoaderData {
 
 /**
  * Syncs server-loaded solution/version data into the diagram store when entering
- * routes that rely on the canvas store (e.g. analysis) after direct navigation.
+ * routes that rely on the canvas store (e.g. comparison) after direct navigation.
  */
 export function useDiagramSessionHydration(
 	loaderData: DiagramSessionLoaderData,

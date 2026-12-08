@@ -1,12 +1,12 @@
 "use client";
 
-import { useStatisticsSummary } from "@fsd/features/schema-metrics-calculation";
+import { useMetricsSummary } from "@fsd/features/schema-metrics-calculation";
 import { QueryStatsGraph } from "./QueryStatsGraph";
 import { SquadStats } from "./SquadStats";
 import { StatsLineTotal } from "./StatsLineTotal";
 
 export function MetricsPanel() {
-	const data = useStatisticsSummary();
+	const data = useMetricsSummary();
 
 	return (
 		<div className="flex flex-col h-full w-full items-center justify-between gap-6 overflow-auto custom-scrollbar">

@@ -10,7 +10,7 @@ import {
 } from "@fsd/entities/solution/lib/metrics";
 import type { CompletudeChartRow, MetricChartRow } from "../model/types";
 
-export type AnalysisChartRows = {
+export type ComparisonChartRows = {
 	metricsChartData: MetricChartRow[];
 	/**
 	 * `null` means the queries could not be read, so the completude was not
@@ -76,7 +76,7 @@ function buildVersionGraphs(versions: VersionFrontend[]): VersionGraph[] {
 }
 
 /**
- * Builds the rows the analysis dashboard renders for the saved versions of a
+ * Builds the rows the comparison dashboard renders for the saved versions of a
  * solution: the three schema metrics per version and per submodel, and the
  * completude of the solution queries on those same graphs.
  *
@@ -89,10 +89,10 @@ function buildVersionGraphs(versions: VersionFrontend[]): VersionGraph[] {
  * filters the rows it receives (T5 in
  * odd/tasks/optimize-metrics-calculation.md).
  */
-export function buildAnalysisChartRows(
+export function buildComparisonChartRows(
 	versions: VersionFrontend[],
 	queries: Query[] | null,
-): AnalysisChartRows {
+): ComparisonChartRows {
 	const versionData = buildVersionGraphs(versions);
 
 	const metricsChartData: MetricChartRow[] = versionData.map((version) => {

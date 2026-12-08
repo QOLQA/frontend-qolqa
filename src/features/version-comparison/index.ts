@@ -1,6 +1,6 @@
 export {
-	buildAnalysisChartRows,
-	type AnalysisChartRows,
-} from "./lib/build-analysis-chart-rows";
+	buildComparisonChartRows,
+	type ComparisonChartRows,
+} from "./lib/build-comparison-chart-rows";
 export type { CompletudeChartRow, MetricChartRow } from "./model/types";
-export { useAnalysisChartData, useSchemaMetricsSelection } from "./model";
+export { useComparisonChartData, useSchemaMetricsSelection } from "./model";

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
-	AnalysisChartRows,
+	ComparisonChartRows,
 	CompletudeChartRow,
 	MetricChartRow,
 } from "@fsd/features/version-comparison";
@@ -42,12 +42,12 @@ vi.mock("./WorkloadDrivenMetric", () => ({
 }));
 
 /**
- * The dashboard renders the chart rows the analysis loader computed (T5): it
+ * The dashboard renders the chart rows the comparison loader computed (T5): it
  * receives them as props, so the page keeps showing the saved-version metrics
  * even when the client stores are empty (e.g. a direct load of /comparison).
  */
 
-const rows: AnalysisChartRows = {
+const rows: ComparisonChartRows = {
 	metricsChartData: [
 		{
 			schema: "Modelo A",
@@ -109,7 +109,7 @@ describe("ComparisonDashboard", () => {
 	it("filters the charts by the rows selected in the table", async () => {
 		const { container } = render(<ComparisonDashboard {...rows} />);
 		const rowSelectors = container.querySelectorAll(
-			'[data-tour="analysis-row-select"]',
+			'[data-tour="comparison-row-select"]',
 		);
 		expect(rowSelectors).toHaveLength(2);
 

@@ -34,7 +34,7 @@ function indexOf(nodes: Node<TableData>[], id: string): number | undefined {
 /**
  * Submodel index planning for connect / disconnect / node removal.
  *
- * `submodelIndex` drives the table colors and the analysis grouping, so the
+ * `submodelIndex` drives the table colors and the comparison grouping, so the
  * partition it describes is the observable behaviour: tables that are connected
  * share an index, and two different components never share one.
  */
