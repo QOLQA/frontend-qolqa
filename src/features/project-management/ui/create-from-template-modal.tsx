@@ -14,7 +14,10 @@ import {
 import { cn } from "@fsd/shared/lib/classnames";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import { Modal } from "@fsd/shared/ui/modal";
-import { TemplateDetailPanel } from "./template-detail-panel";
+import {
+	TemplateDetailPanel,
+	TEMPLATE_DETAIL_TITLE_ID,
+} from "./template-detail-panel";
 
 const schema = z.object({
 	name: z.string().trim().min(4),
@@ -236,10 +239,11 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 			isSubmitting={isSubmitting}
 			submitDisabled={!selectedSlug}
 			isBusy={templatesState.status === "loading"}
-			contentClassName="w-[1000px]"
+			contentClassName="w-[1000px] max-h-[calc(100dvh-2rem)] overflow-hidden"
+			bodyClassName="flex min-h-0 flex-col overflow-hidden"
 		>
-			<div className="flex flex-col">
-				<div className="flex flex-col gap-1">
+			<div className="flex min-h-0 flex-col">
+				<div className="flex shrink-0 flex-col gap-1">
 					<div className="flex justify-between items-center gap-4">
 						<label
 							htmlFor="template-project-name"
@@ -273,7 +277,7 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 					)}
 				</div>
 
-				<div className="mt-[18px] mb-2.5 flex items-baseline justify-between gap-4">
+				<div className="mt-[18px] mb-2.5 flex shrink-0 items-baseline justify-between gap-4">
 					<h3
 						id="template-group-label"
 						className="text-base font-semibold text-white"
@@ -352,12 +356,12 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 				)}
 
 				{hasTemplates && (
-					<div className="grid grid-cols-[264px_minmax(0,1fr)] items-start gap-4">
-						<div className="flex flex-col">
+					<div className="grid min-h-0 flex-auto grid-cols-[264px_minmax(0,1fr)] gap-4">
+						<div className="flex min-h-0 flex-col">
 							<div
 								role="group"
 								aria-labelledby="template-group-label"
-								className="flex flex-col gap-1.5"
+								className="flex min-h-0 flex-auto flex-col gap-1.5 overflow-y-auto p-1"
 							>
 								{templates.map((template) => {
 									const isSelected = selectedSlug === template.slug;
@@ -404,12 +408,23 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 									);
 								})}
 							</div>
-							<p className="mt-2 mx-0.5 text-[11px] leading-[1.4] text-secondary-white">
+							<p className="mt-2 mx-0.5 shrink-0 text-[11px] leading-[1.4] text-secondary-white">
 								{t("modals.createFromTemplate.listHint")}
 							</p>
 						</div>
 
-						<div className="flex flex-col">
+						{/* The right pane scrolls on its own and holds no focusable content, so it
+						    is focusable for keyboard scrolling only while the detail is shown. */}
+						<div
+							role="group"
+							aria-labelledby={
+								detailState.status === "ready"
+									? TEMPLATE_DETAIL_TITLE_ID
+									: undefined
+							}
+							tabIndex={detailState.status === "ready" ? 0 : undefined}
+							className="flex min-h-0 flex-col overflow-y-auto rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+						>
 							{detailState.status === "idle" && (
 								<p className="rounded-xl border border-gray bg-terciary-gray p-6 text-center text-sm text-secondary-white">
 									{t("modals.createFromTemplate.detailPlaceholder")}
@@ -478,7 +493,7 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 				)}
 
 				{hasTemplates && !isSubmitting && (
-					<p className="mt-3 text-sm leading-[1.45] text-secondary-white">
+					<p className="mt-3 shrink-0 text-sm leading-[1.45] text-secondary-white">
 						{t("modals.createFromTemplate.readyNote")}
 					</p>
 				)}
@@ -487,7 +502,7 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 					<>
 						<p
 							role="status"
-							className="mt-4 flex items-center justify-center gap-2.5 text-sm text-secondary-white"
+							className="mt-4 flex shrink-0 items-center justify-center gap-2.5 text-sm text-secondary-white"
 						>
 							<span
 								aria-hidden="true"
@@ -495,14 +510,14 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 							/>
 							{t("modals.createFromTemplate.creating")}
 						</p>
-						<p className="mt-3 text-sm leading-[1.45] text-secondary-white">
+						<p className="mt-3 shrink-0 text-sm leading-[1.45] text-secondary-white">
 							{t("modals.createFromTemplate.creatingNote")}
 						</p>
 					</>
 				)}
 
 				{createFailed && (
-					<p role="alert" className="mt-4 text-sm text-red-400">
+					<p role="alert" className="mt-4 shrink-0 text-sm text-red-400">
 						{t("modals.createFromTemplate.createError")}
 					</p>
 				)}

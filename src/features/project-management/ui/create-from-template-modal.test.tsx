@@ -20,6 +20,7 @@ const t = (path: string) => getTranslation(en, path);
 
 /** Expected copy comes from the dictionary, never from a raw English literal. */
 const copy = {
+	title: t("modals.createFromTemplate.title"),
 	create: t("common.create"),
 	cancel: t("common.cancel"),
 	nameLabel: t("modals.createFromTemplate.nameLabel"),
@@ -225,6 +226,17 @@ async function renderLoadedPicker(
 	await screen.findByRole("button", { name: /E-commerce simple/ });
 	return { ...rendered, user };
 }
+
+/** The modal content wrapper: the `<dialog>`'s single element child. */
+const dialogContent = () =>
+	screen.getByRole("dialog").firstElementChild as HTMLElement;
+
+/**
+ * Scroll containers inside the picker. jsdom has no layout, so the overflow
+ * class stands in for "this region scrolls".
+ */
+const scrollRegions = () =>
+	Array.from(dialogContent().querySelectorAll<HTMLElement>(".overflow-y-auto"));
 
 beforeEach(() => {
 	mockGetTemplates.mockReset();
@@ -666,6 +678,68 @@ describe("CreateFromTemplateModal", () => {
 			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		});
 		expect(setOpen).toHaveBeenCalledWith(false);
+	});
+
+	describe("viewport fit", () => {
+		it("caps the dialog at the viewport height and keeps header and footer outside the scroll regions", async () => {
+			await renderLoadedPicker();
+
+			expect(dialogContent()).toHaveClass("max-h-[calc(100dvh-2rem)]");
+
+			const regions = scrollRegions();
+			expect(regions.length).toBeGreaterThan(0);
+
+			const fixedContent = [
+				screen.getByRole("heading", { name: copy.title }),
+				screen.getByRole("button", { name: copy.cancel }),
+				screen.getByRole("button", { name: copy.create }),
+			];
+			for (const region of regions) {
+				for (const element of fixedContent) {
+					expect(region.contains(element)).toBe(false);
+				}
+			}
+		});
+
+		it("keeps the template list and the template detail in labelled scroll regions", async () => {
+			const { user } = await renderLoadedPicker();
+
+			await selectEcommerce(user);
+			await screen.findByRole("region", { name: "project v1.0" });
+
+			const list = screen.getByRole("group", { name: copy.templatesLabel });
+			const detail = screen.getByRole("group", { name: "E-commerce simple" });
+
+			expect(list).toHaveClass("overflow-y-auto");
+			expect(detail).toHaveClass("overflow-y-auto");
+
+			// The list already holds focusable rows, so it adds no tab stop of its own.
+			expect(list).not.toHaveAttribute("tabindex");
+			// The detail holds no focusable content, so it is focusable for keyboard scrolling.
+			expect(detail).toHaveAttribute("tabindex", "0");
+
+			expect(
+				within(list).getByRole("button", { name: /E-commerce simple/ }),
+			).toHaveAttribute("aria-pressed", "true");
+		});
+
+		it("leaves the detail region out of the tab order while its retry button is inside", async () => {
+			mockGetTemplate
+				.mockReset()
+				.mockResolvedValueOnce({ ok: false, status: 500, detail: "boom" });
+			const { user } = await renderLoadedPicker();
+
+			await selectEcommerce(user);
+			const retry = await screen.findByRole("button", {
+				name: copy.detailRetry,
+			});
+			const region = scrollRegions().find((element) =>
+				element.contains(retry),
+			);
+
+			expect(region).toBeDefined();
+			expect(region).not.toHaveAttribute("tabindex");
+		});
 	});
 
 	it("clears the create failure when another template is selected", async () => {

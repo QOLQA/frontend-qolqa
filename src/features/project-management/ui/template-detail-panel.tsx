@@ -8,6 +8,9 @@ interface TemplateDetailPanelProps {
 	detail: TemplateDetail;
 }
 
+/** Id of the detail title: the labelled scroll region in the picker points at it. */
+export const TEMPLATE_DETAIL_TITLE_ID = "template-detail-title";
+
 /** A query is labelled by its first line; the rest is the query body. */
 const firstLine = (text: string): string => text.split("\n")[0].trim();
 
@@ -48,7 +51,10 @@ export function TemplateDetailPanel({ detail }: TemplateDetailPanelProps) {
 		<div className="flex flex-col gap-3 rounded-xl border border-gray bg-terciary-gray p-3.5">
 			<div className="flex items-start justify-between gap-4">
 				<div>
-					<h4 className="text-base font-semibold leading-[1.3] text-white">
+					<h4
+						id={TEMPLATE_DETAIL_TITLE_ID}
+						className="text-base font-semibold leading-[1.3] text-white"
+					>
 						{detail.name}
 					</h4>
 					<p className="text-xs leading-[1.3] text-secondary-white">
