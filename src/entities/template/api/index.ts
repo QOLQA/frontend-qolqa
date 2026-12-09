@@ -1,1 +1,1 @@
-export { getTemplates } from "./template-actions";
+export { getTemplate, getTemplates } from "./template-actions";
