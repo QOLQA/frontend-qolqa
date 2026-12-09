@@ -29,6 +29,8 @@ follows the normal open-project flow. Backend is external; contract below.
 
 | T5 | S7 | Fix the 6 review advisories of lineage review-9eb66dfe432f7d04 (L8) | gentle-ai-worker | 4b964f0 |
 | T6 | S9, S10 | Template detail action (`GET /templates/:slug`) + master-detail picker (design 06) reusing the solution thumbnail | gentle-ai-worker | 50dbb6d, 7849325 |
+| T7 | S5, S10 | Single source for template slug validation (pattern + message) shared by `getTemplate` and `createSolution` | gentle-ai-worker | 3eaaab7 |
+| T8 | S9 | Picker modal fits short viewports: max height with scrollable content, header/footer always visible | gentle-ai-worker | 27fd790, 9703d2b |
 
 ## Log
 
@@ -45,3 +47,5 @@ follows the normal open-project flow. Backend is external; contract below.
 - L11: Design iteration (request: show more info, e.g. table names): new directions design/template-picker/05-grid-detail, 06-master-detail, 07-rich-cards; 01-04 kept. Any of them requires extending the template contract (tables/versions/queries detail).
 - L12: "mira me gusta la version 6 podrias implementarla y darme tambien que es lo que cambiaria, en caso en el backend tambien se necesite realizar cambios ps primero dame ese reporte para pasarle los cambios, ahora en cuanto al svg dime de que forma estarias trabajando para que se pueda ver, eso lo guardaria en el backend ya por defecto?"
 - L13: T6 done (50dbb6d entity detail action, 7849325 master-detail picker): 253/253 tests, eslint clean, tsc only the 5 pre-existing errors. Decision: Crear stays enabled while the detail loads (creation only needs the slug). Follow-ups: slug pattern duplicated in entities/template and pages/projects actions; 1000px modal has no max-height scroll.
+- L14: "me refiero a los pendientes del front" — T7 (slug validation duplicated) and T8 (1000px modal without max-height scroll) opened from the L13 follow-ups.
+- L15: T7 done (3eaaab7): slug rule in entities/template/model/slug.ts. T8 done (27fd790 Modal bodyClassName + shrink-0 header/footer, inert for other modals since none caps height; 9703d2b picker max-h + independent list/detail scroll). Full suite green. No real-browser visual check (jsdom only).
