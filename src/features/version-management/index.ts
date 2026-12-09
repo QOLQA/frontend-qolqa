@@ -1,5 +1,5 @@
 export { loadCanva } from "./lib/load";
-export { saveCanvas, saveSolution } from "./lib/save";
+export { saveCanvas } from "./lib/save";
 export {
 	createEmptyVersion,
 	duplicateVersion,
