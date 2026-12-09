@@ -23,7 +23,7 @@ follows the normal open-project flow. Backend is external; contract below.
 | T1 | S8 | Ignore `design/` in `.gitignore` | gentle-ai-worker | 11028eb |
 | T2 | S6 | `entities/template`: types + list templates API (`GET /templates`) with tests | gentle-ai-worker | 3278cca |
 | T3 | S4, S5 | `createSolution` accepts optional template slug, sends `template` only when present, tests | gentle-ai-worker | 6531dbc |
-| T4 | S1-S4, S7 | Template picker modal (design 01 + 04 states), header button in `ProjectsPage`, i18n en/es, tests | gentle-ai-worker | |
+| T4 | S1-S4, S7 | Template picker modal (design 01 + 04 states), header button in `ProjectsPage`, i18n en/es, tests | gentle-ai-worker | c14e456, 080306a, 4fb8a9a |
 
 ## Log
 
@@ -33,3 +33,5 @@ follows the normal open-project flow. Backend is external; contract below.
 - L4: "me parece mejor esa idea con eso genra nuevamente el reporte para el backend, ademas quiero que agregues al gitignore eso de disign para que no se commitee, por parte del front quiero que implementes en otra rama con el diseno 1 con sus pantallas de carga y de error que esta en la 4"
 - L5: Branch `feat/create-from-template` created from `main` (4903b66).
 - L6: T1-T3 done (11028eb, 3278cca, 6531dbc); spot check `vitest run src/entities/template src/pages/projects` 45/45 with `--localstorage-file` workaround. Pre-existing env issues: Node 26 global localStorage breaks vitest.setup.ts without the flag; `tsc --noEmit` fails on stale `.next/types` and missing `@monaco-editor/react` install. Slice boundary 1 = T1-T3 (~477 lines); T4 is slice 2.
+- L7: T4 done: shared Modal `submitDisabled`/`isBusy` (c14e456), picker modal + header button + i18n (080306a), design-fidelity notes/aria from verifier advisories (4fb8a9a). Independent verifier: S1-S8 met, full suite 775/775 (with localstorage workaround). Slice 2 = c5f2aaf..4fb8a9a.
+- L8: Native review lineage review-9eb66dfe432f7d04 over c5f2aaf..4fb8a9a (lenses risk, reliability, readability): approved and acknowledged. 6 non-blocking advisories left as follow-up (2 WARNING: unhandled rejection in getTemplates effect and in create submit; 4 SUGGESTION: submit flags readability, templates gate, tests assert literal strings, create-failure recovery untested).
