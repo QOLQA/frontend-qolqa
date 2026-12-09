@@ -46,7 +46,7 @@ describe("getSolutionQueriesRequest", () => {
 		);
 	});
 
-	it("keeps the UNAUTHORIZED/FORBIDDEN codes getAnalysisData maps", async () => {
+	it("keeps the UNAUTHORIZED/FORBIDDEN codes getComparisonData maps", async () => {
 		mockServerFetchWithAuth.mockResolvedValueOnce(errorResponse(401));
 		await expect(getSolutionQueriesRequest("solution-1")).rejects.toThrow(
 			"UNAUTHORIZED",

@@ -5,7 +5,7 @@ export type TourStatus =
 	| "completed"
 	| "dismissed";
 
-export type TourRoute = "modeling" | "analysis";
+export type TourRoute = "modeling" | "comparison";
 
 export type TourPlacement = "top" | "bottom" | "left" | "right";
 
@@ -50,7 +50,7 @@ export type TourStep = {
 	highlightAll?: boolean;
 	placement?: TourPlacement;
 	/** Sidebar panel to open when the step starts. */
-	panel?: "Database" | "Queries" | "Statistics";
+	panel?: "Database" | "Queries" | "Metrics";
 	/** Advance when the user presses on an element matching this selector. */
 	advanceOnClick?: string | ((ctx: TourContext) => string);
 	/** Advance as soon as an element matching this selector is in the DOM. */

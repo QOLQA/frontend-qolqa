@@ -41,7 +41,7 @@ flowchart TB
     routeLogin["app/login/page.tsx"]
     routeModels["app/models/page.tsx"]
     routeCanva["app/models/[diagramId]/modeling/page.tsx"]
-    routeAnalysis["app/models/[diagramId]/analysis/page.tsx"]
+    routeComparison["app/models/[diagramId]/comparison/page.tsx"]
     routeError["app/error.tsx"]
   end
 
@@ -52,7 +52,7 @@ flowchart TB
     pageLogin["pages/login\n(LoginPage)"]
     pageProjects["pages/projects\n(ProjectsPage + getSolutions.server)"]
     pageCanva["pages/modeling\n(ModelingPage + getDiagramData.server)"]
-    pageAnalysis["pages/analysis\n(AnalysisPage + getAnalysisData.server)"]
+    pageComparison["pages/comparison\n(ComparisonPage + getComparisonData.server)"]
   end
 
   %% ======================
@@ -65,7 +65,7 @@ flowchart TB
     featSolutionVersioning["version-management\n(AppHeader + load/save/duplicate versions)"]
     featQueries["query-management\n(AppQueries + query ops + selection)"]
     featModelingMetrics["schema-metrics-calculation\n(hooks: summary + queries %)"]
-    featAnalysis["version-comparison\n(model: hooks + chart types)"]
+    featVersionComparison["version-comparison\n(model: hooks + chart types)"]
   end
 
   %% ======================
@@ -101,7 +101,7 @@ flowchart TB
   routeLogin --> pageLogin
   routeModels --> pageProjects
   routeCanva --> pageCanva
-  routeAnalysis --> pageAnalysis
+  routeComparison --> pageComparison
   routeError --> sharedLibI18n
 
   %% ======================
@@ -116,9 +116,9 @@ flowchart TB
   pageCanva --> featQueries
   pageCanva --> featModelingMetrics
   pageCanva --> sharedApiServer
-  pageAnalysis --> featAnalysis
-  pageAnalysis --> featModelingSolution
-  pageAnalysis --> sharedApiServer
+  pageComparison --> featVersionComparison
+  pageComparison --> featModelingSolution
+  pageComparison --> sharedApiServer
 
   %% ======================
   %% Features -> Entities/Shared
@@ -152,9 +152,9 @@ flowchart TB
   featModelingMetrics --> entSolutionLibMetrics
   featModelingMetrics --> sharedUi
 
-  featAnalysis --> featModelingSolution
-  featAnalysis --> entSolutionLibMetrics
-  featAnalysis --> sharedUi
+  featVersionComparison --> featModelingSolution
+  featVersionComparison --> entSolutionLibMetrics
+  featVersionComparison --> sharedUi
 
   %% ======================
   %% Entities -> Shared
@@ -175,13 +175,13 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  pageAnalysis["pages/analysis\n(AnalysisPage composes layout)"] --> featAnalysis["features/version-comparison\n(hooks + types)"]
-  pageAnalysis --> widgetAnalysisDash["widgets/analysis-dashboard\n(AnalysisDashboard)"]
-  pageAnalysis --> featModelingSolution["features/schema-modeling\n(useDiagramSessionHydration + store)"]
-  pageAnalysis --> sharedApiServer["@fsd/shared/api/server\n(getAuthenticatedSolution)"]
+  pageComparison["pages/comparison\n(ComparisonPage composes layout)"] --> featVersionComparison["features/version-comparison\n(hooks + types)"]
+  pageComparison --> widgetComparisonDash["widgets/comparison-dashboard\n(ComparisonDashboard)"]
+  pageComparison --> featModelingSolution["features/schema-modeling\n(useDiagramSessionHydration + store)"]
+  pageComparison --> sharedApiServer["@fsd/shared/api/server\n(getAuthenticatedSolution)"]
 
-  featAnalysis --> entSolutionLibMetrics["@fsd/entities/solution/lib/metrics"]
-  featAnalysis --> sharedUi["@fsd/shared/ui\n(chart, layout bits, icons)"]
+  featVersionComparison --> entSolutionLibMetrics["@fsd/entities/solution/lib/metrics"]
+  featVersionComparison --> sharedUi["@fsd/shared/ui\n(chart, layout bits, icons)"]
   featModelingSolution --> entSolution["@fsd/entities/solution"]
 ```
 
@@ -224,7 +224,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  pageCanva["pages/modeling"] --> featModelingMetrics["features/schema-metrics-calculation\n(useStatisticsSummary + useHandledQueriesPercentage)"]
+  pageCanva["pages/modeling"] --> featModelingMetrics["features/schema-metrics-calculation\n(useMetricsSummary + useHandledQueriesPercentage)"]
   featModelingMetrics --> entSolutionLibMetrics["@fsd/entities/solution/lib/metrics"]
   featModelingMetrics --> sharedUi["@fsd/shared/ui\n(chart)"]
   featModelingMetrics --> entSolution["@fsd/entities/solution"]

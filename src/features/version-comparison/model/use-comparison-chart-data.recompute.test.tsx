@@ -9,12 +9,12 @@ import {
 	createMockQuery,
 	createMockTableNode,
 } from "@fsd/entities/solution/lib/metrics/metrics.fixtures";
-import type { AnalysisChartRows } from "../lib/build-analysis-chart-rows";
-import { buildAnalysisChartRows } from "../lib/build-analysis-chart-rows";
-import { useAnalysisChartData } from "./use-analysis-chart-data";
+import type { ComparisonChartRows } from "../lib/build-comparison-chart-rows";
+import { buildComparisonChartRows } from "../lib/build-comparison-chart-rows";
+import { useComparisonChartData } from "./use-comparison-chart-data";
 
 /**
- * The saved-version metrics are computed in the analysis page loader (T5), so
+ * The saved-version metrics are computed in the comparison page loader (T5), so
  * the dashboard hook must not recompute them: it only filters the rows it
  * receives. Counting uses the hoisted `vi.mock` + counter pattern of
  * `metrics-recompute.test.tsx`, because the row values are plain numbers whose
@@ -82,8 +82,8 @@ const otherVersion: VersionFrontend = {
 const queries: Query[] = [createMockQuery("q1", ["users"])];
 
 /** Rows as the loader computes them: once, before the dashboard mounts. */
-function serverRows(): AnalysisChartRows {
-	return buildAnalysisChartRows([version, otherVersion], queries);
+function serverRows(): ComparisonChartRows {
+	return buildComparisonChartRows([version, otherVersion], queries);
 }
 
 function resetCalls(): void {
@@ -103,12 +103,12 @@ beforeEach(() => {
 	});
 });
 
-describe("useAnalysisChartData with precomputed rows", () => {
+describe("useComparisonChartData with precomputed rows", () => {
 	it("renders the rows it receives without recomputing any metric", () => {
 		const rows = serverRows();
 		resetCalls();
 
-		const { result } = renderHook(() => useAnalysisChartData(rows));
+		const { result } = renderHook(() => useComparisonChartData(rows));
 
 		expect(metricCalls).toEqual({
 			calculateMetricsSummary: 0,
@@ -130,7 +130,7 @@ describe("useAnalysisChartData with precomputed rows", () => {
 		const rows = serverRows();
 		resetCalls();
 
-		const { result, rerender } = renderHook(() => useAnalysisChartData(rows));
+		const { result, rerender } = renderHook(() => useComparisonChartData(rows));
 		rerender();
 
 		expect(metricCalls.calculateMetricsSummary).toBe(0);
@@ -140,7 +140,7 @@ describe("useAnalysisChartData with precomputed rows", () => {
 
 	it("keeps the filtered views in sync with the unfiltered ones", () => {
 		const rows = serverRows();
-		const { result } = renderHook(() => useAnalysisChartData(rows));
+		const { result } = renderHook(() => useComparisonChartData(rows));
 
 		expect(result.current.filteredMetricsData).toEqual(
 			result.current.metricsChartData,
@@ -152,7 +152,7 @@ describe("useAnalysisChartData with precomputed rows", () => {
 
 	it("filters by the selected schemas", () => {
 		const rows = serverRows();
-		const { result } = renderHook(() => useAnalysisChartData(rows));
+		const { result } = renderHook(() => useComparisonChartData(rows));
 
 		act(() => {
 			result.current.setSelectedSchemas(["Modelo B"]);
@@ -168,7 +168,7 @@ describe("useAnalysisChartData with precomputed rows", () => {
 
 	it("renders the server rows even when the stores are empty", () => {
 		const rows = serverRows();
-		const { result } = renderHook(() => useAnalysisChartData(rows));
+		const { result } = renderHook(() => useComparisonChartData(rows));
 
 		expect(result.current.metricsChartData.map((row) => row.schema)).toEqual([
 			"Modelo A",

@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
-	AnalysisChartRows,
+	ComparisonChartRows,
 	CompletudeChartRow,
 	MetricChartRow,
 } from "@fsd/features/version-comparison";
-import { AnalysisDashboard } from "./AnalysisDashboard";
+import { ComparisonDashboard } from "./ComparisonDashboard";
 
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ back: vi.fn() }),
@@ -42,12 +42,12 @@ vi.mock("./WorkloadDrivenMetric", () => ({
 }));
 
 /**
- * The dashboard renders the chart rows the analysis loader computed (T5): it
+ * The dashboard renders the chart rows the comparison loader computed (T5): it
  * receives them as props, so the page keeps showing the saved-version metrics
- * even when the client stores are empty (e.g. a direct load of /analysis).
+ * even when the client stores are empty (e.g. a direct load of /comparison).
  */
 
-const rows: AnalysisChartRows = {
+const rows: ComparisonChartRows = {
 	metricsChartData: [
 		{
 			schema: "Modelo A",
@@ -81,9 +81,9 @@ const rows: AnalysisChartRows = {
 	],
 };
 
-describe("AnalysisDashboard", () => {
+describe("ComparisonDashboard", () => {
 	it("renders every version row it receives with its completude", () => {
-		render(<AnalysisDashboard {...rows} />);
+		render(<ComparisonDashboard {...rows} />);
 
 		const metricsChart = screen.getByTestId("metrics-chart");
 		expect(metricsChart.dataset.schemas).toBe("Modelo A,Modelo B");
@@ -97,7 +97,7 @@ describe("AnalysisDashboard", () => {
 	});
 
 	it("expands the submodel rows of a version", async () => {
-		render(<AnalysisDashboard {...rows} />);
+		render(<ComparisonDashboard {...rows} />);
 
 		expect(screen.queryByText("e1")).not.toBeInTheDocument();
 
@@ -107,9 +107,9 @@ describe("AnalysisDashboard", () => {
 	});
 
 	it("filters the charts by the rows selected in the table", async () => {
-		const { container } = render(<AnalysisDashboard {...rows} />);
+		const { container } = render(<ComparisonDashboard {...rows} />);
 		const rowSelectors = container.querySelectorAll(
-			'[data-tour="analysis-row-select"]',
+			'[data-tour="comparison-row-select"]',
 		);
 		expect(rowSelectors).toHaveLength(2);
 
@@ -129,7 +129,7 @@ describe("AnalysisDashboard", () => {
 
 	it("shows the completude notice and still renders the metrics when completude is unavailable", () => {
 		render(
-			<AnalysisDashboard
+			<ComparisonDashboard
 				metricsChartData={rows.metricsChartData}
 				completudeChartData={null}
 			/>,
@@ -151,7 +151,7 @@ describe("AnalysisDashboard", () => {
 	});
 
 	it("shows no completude notice when the loader returned the completude rows", () => {
-		render(<AnalysisDashboard {...rows} />);
+		render(<ComparisonDashboard {...rows} />);
 
 		expect(screen.queryByRole("status")).not.toBeInTheDocument();
 		expect(screen.getByTestId("completude-chart")).toBeInTheDocument();

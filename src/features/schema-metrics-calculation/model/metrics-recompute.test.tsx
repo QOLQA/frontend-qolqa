@@ -19,7 +19,7 @@ import {
 import {
 	useHandledQueries,
 	useHandledQueriesPercentage,
-	useStatisticsSummary,
+	useMetricsSummary,
 } from "@fsd/features/schema-metrics-calculation";
 
 /**
@@ -36,7 +36,7 @@ import {
  * the hook results are primitives / fresh arrays whose identity cannot prove a
  * recomputation.
  *
- * `useStatisticsSummary` computes access pattern, recovery cost and redundancy
+ * `useMetricsSummary` computes access pattern, recovery cost and redundancy
  * through the one-pass `calculateMetricsSummary` (T3), so that summary is the
  * counted call for the three schema metrics and the individual functions stay
  * at 0 there. Counting them anyway keeps the distinction explicit: a summary
@@ -183,7 +183,7 @@ type MetricsValues = {
 
 function useAllMetrics(): MetricsValues {
 	return {
-		summary: useStatisticsSummary(),
+		summary: useMetricsSummary(),
 		percentage: useHandledQueriesPercentage(),
 		handled: useHandledQueries(),
 	};

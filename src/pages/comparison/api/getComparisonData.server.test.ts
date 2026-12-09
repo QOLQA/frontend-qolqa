@@ -20,10 +20,10 @@ vi.mock("next/navigation", () => ({
 	redirect: mockRedirect,
 }));
 
-import { getAnalysisData } from "./getAnalysisData.server";
+import { getComparisonData } from "./getComparisonData.server";
 
 /**
- * The analysis page loader returns the chart rows the dashboard renders (T5),
+ * The comparison page loader returns the chart rows the dashboard renders (T5),
  * computed from the saved versions and the solution queries it fetches on the
  * server, plus the data it already returned. The 401/403 redirects are the
  * loader's pre-existing contract and must not move.
@@ -83,9 +83,9 @@ beforeEach(() => {
 	mockGetSolutionQueriesRequest.mockResolvedValue(queries);
 });
 
-describe("getAnalysisData", () => {
+describe("getComparisonData", () => {
 	it("returns the chart rows computed from the fetched versions and queries", async () => {
-		const data = await getAnalysisData("solution-1");
+		const data = await getComparisonData("solution-1");
 
 		expect(data.metricsChartData).toEqual([
 			{
@@ -116,7 +116,7 @@ describe("getAnalysisData", () => {
 	});
 
 	it("keeps the solution data it already returned", async () => {
-		const data = await getAnalysisData("solution-1");
+		const data = await getComparisonData("solution-1");
 
 		expect(data.name).toBe("Proyecto A");
 		expect(data.solutionId).toBe("solution-1");
@@ -129,7 +129,7 @@ describe("getAnalysisData", () => {
 	});
 
 	it("fetches the solution and its queries once each", async () => {
-		await getAnalysisData("solution-1");
+		await getComparisonData("solution-1");
 
 		expect(mockGetSolutionRequest).toHaveBeenCalledTimes(1);
 		expect(mockGetSolutionQueriesRequest).toHaveBeenCalledTimes(1);
@@ -140,7 +140,7 @@ describe("getAnalysisData", () => {
 	it("redirects to /login when the solution read is unauthorized", async () => {
 		mockGetSolutionRequest.mockRejectedValue(new Error("UNAUTHORIZED"));
 
-		await expect(getAnalysisData("solution-1")).rejects.toThrow(
+		await expect(getComparisonData("solution-1")).rejects.toThrow(
 			"NEXT_REDIRECT:/login",
 		);
 		expect(mockRedirect).toHaveBeenCalledWith("/login");
@@ -149,7 +149,7 @@ describe("getAnalysisData", () => {
 	it("redirects to /projects when the solution read is forbidden", async () => {
 		mockGetSolutionRequest.mockRejectedValue(new Error("FORBIDDEN"));
 
-		await expect(getAnalysisData("solution-1")).rejects.toThrow(
+		await expect(getComparisonData("solution-1")).rejects.toThrow(
 			"NEXT_REDIRECT:/projects",
 		);
 		expect(mockRedirect).toHaveBeenCalledWith("/projects");
@@ -158,7 +158,7 @@ describe("getAnalysisData", () => {
 	it("redirects to /login when the queries read is unauthorized", async () => {
 		mockGetSolutionQueriesRequest.mockRejectedValue(new Error("UNAUTHORIZED"));
 
-		await expect(getAnalysisData("solution-1")).rejects.toThrow(
+		await expect(getComparisonData("solution-1")).rejects.toThrow(
 			"NEXT_REDIRECT:/login",
 		);
 		expect(mockRedirect).toHaveBeenCalledWith("/login");
@@ -167,7 +167,7 @@ describe("getAnalysisData", () => {
 	it("redirects to /projects when the queries read is forbidden", async () => {
 		mockGetSolutionQueriesRequest.mockRejectedValue(new Error("FORBIDDEN"));
 
-		await expect(getAnalysisData("solution-1")).rejects.toThrow(
+		await expect(getComparisonData("solution-1")).rejects.toThrow(
 			"NEXT_REDIRECT:/projects",
 		);
 		expect(mockRedirect).toHaveBeenCalledWith("/projects");
@@ -176,12 +176,12 @@ describe("getAnalysisData", () => {
 	it("rethrows an unrelated error instead of redirecting", async () => {
 		mockGetSolutionRequest.mockRejectedValue(new Error("ECONNRESET"));
 
-		await expect(getAnalysisData("solution-1")).rejects.toThrow("ECONNRESET");
+		await expect(getComparisonData("solution-1")).rejects.toThrow("ECONNRESET");
 		expect(mockRedirect).not.toHaveBeenCalled();
 	});
 
 	it("resolves with the same metrics rows and no completude when the queries read fails", async () => {
-		const expected = await getAnalysisData("solution-1");
+		const expected = await getComparisonData("solution-1");
 
 		// El loader registra la lectura fallida en el servidor; no ensucia el log del test.
 		const consoleError = vi
@@ -192,7 +192,7 @@ describe("getAnalysisData", () => {
 			new Error("Failed to fetch queries"),
 		);
 
-		const data = await getAnalysisData("solution-1");
+		const data = await getComparisonData("solution-1");
 
 		// Las métricas no dependen de las consultas: se calculan igual.
 		expect(data.metricsChartData).toEqual(expected.metricsChartData);

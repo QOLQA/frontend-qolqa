@@ -373,7 +373,7 @@ export const en = {
       },
       metricsOpen: {
         title: "Measure your design",
-        body: "Open the \"Statistics\" panel to see how good this schema is.",
+        body: "Open the \"Metrics\" panel to see how good this schema is.",
       },
       metricsQueries: {
         title: "Queries covered",
@@ -429,11 +429,11 @@ export const en = {
         title: "Compare your versions",
         body: "Click \"Compare schemas\" to see every version side by side.",
       },
-      analysisCharts: {
+      comparisonCharts: {
         title: "Metrics per version",
         body: "Compare your original (referenced orders) with the copy (embedded orders). Embedding usually lowers the access pattern and recovery cost, but raises redundancy.\n\nOn the left, intrinsic metrics; on the right, how well each version serves your queries.",
       },
-      analysisTable: {
+      comparisonTable: {
         title: "Comparison table",
         body: "Each row is a version (expand it to see its submodels). Tick a row to filter the charts and compare only the ones you care about.",
       },
@@ -444,8 +444,8 @@ export const en = {
     },
   },
 
-  // Analysis
-  analysis: {
+  // Comparison
+  comparison: {
     completudeUnavailable: "Query completeness is unavailable right now.",
   },
 

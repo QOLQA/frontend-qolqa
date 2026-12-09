@@ -215,16 +215,16 @@ export const TOUR_STEPS: TourStep[] = [
 	{
 		id: "metricsOpen",
 		chapter: 6,
-		target: "sidebar-statistics",
+		target: "sidebar-metrics",
 		placement: "right",
-		advanceOnClick: tourSelector("sidebar-statistics"),
+		advanceOnClick: tourSelector("sidebar-metrics"),
 	},
 	{
 		id: "metricsQueries",
 		chapter: 6,
 		target: "metrics-queries",
 		placement: "right",
-		panel: "Statistics",
+		panel: "Metrics",
 		manual: true,
 	},
 	{
@@ -234,7 +234,7 @@ export const TOUR_STEPS: TourStep[] = [
 		target: `${tourSelector("metrics-scores")} > *`,
 		highlightAll: true,
 		placement: "right",
-		panel: "Statistics",
+		panel: "Metrics",
 		manual: true,
 	},
 
@@ -340,28 +340,28 @@ export const TOUR_STEPS: TourStep[] = [
 		chapter: 9,
 		target: "sidebar-title-action",
 		placement: "bottom",
-		panel: "Statistics",
+		panel: "Metrics",
 		advanceOnClick: tourSelector("sidebar-title-action"),
 	},
 	{
-		id: "analysisCharts",
+		id: "comparisonCharts",
 		chapter: 9,
-		route: "analysis",
-		target: "analysis-charts",
+		route: "comparison",
+		target: "comparison-charts",
 		placement: "bottom",
 		manual: true,
 	},
 	{
-		id: "analysisTable",
+		id: "comparisonTable",
 		chapter: 9,
-		route: "analysis",
-		target: "analysis-table",
+		route: "comparison",
+		target: "comparison-table",
 		placement: "top",
 		manual: true,
-		advanceOnClick: tourSelector("analysis-row-select"),
+		advanceOnClick: tourSelector("comparison-row-select"),
 	},
 
-	{ id: "finish", chapter: 10, route: "analysis" },
+	{ id: "finish", chapter: 10, route: "comparison" },
 ];
 
 export const TOUR_CHAPTERS = [

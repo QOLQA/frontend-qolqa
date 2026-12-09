@@ -51,13 +51,13 @@ export function ModelingPage({ loaderData }: ModelingPageProps) {
 				content: <QueriesPanel />,
 			},
 			{
-				title: "Statistics",
+				title: "Metrics",
 				icon: <DataPie />,
 				content: <MetricsPanel />,
 				aditionalToTitle: {
 					type: "button",
 					onClick: () => {
-						router.push(`/projects/${diagramId}/analysis`);
+						router.push(`/projects/${diagramId}/comparison`);
 					},
 					titleButton: "Compare schemas",
 				},

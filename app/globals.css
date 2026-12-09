@@ -28,7 +28,7 @@
 	--icon-intense: #6b7280;
 	--icon-active-bg: #ededed;
 
-	/* Statistics metrics — light (tinted surfaces, no glow) */
+	/* Metrics panel — light (tinted surfaces, no glow) */
 	--metric-access: #1d4ed8;
 	--metric-access-surface: #eff6ff;
 	--metric-access-foreground: #1d4ed8;
@@ -98,7 +98,7 @@
 	--icon-intense: #dfdfdf;
 	--icon-active-bg: #363636;
 
-	/* Statistics metrics — dark (solid fills + glow) */
+	/* Metrics panel — dark (solid fills + glow) */
 	--metric-access: #0052cc;
 	--metric-access-surface: #0052cc;
 	--metric-access-foreground: #ffffff;
@@ -706,7 +706,7 @@ div.customHandle {
 	background-color: rgba(116, 116, 116, 0.2);
 }
 
-/* Statistics metrics — glow only in dark mode */
+/* Metrics panel — glow only in dark mode */
 .metric-gauge-glow {
 	filter: none;
 }

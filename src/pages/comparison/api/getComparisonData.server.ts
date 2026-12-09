@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import type { Query } from "@fsd/entities/solution";
 import { getSolutionRequest } from "@fsd/entities/solution/api";
 import { getSolutionQueriesRequest } from "@fsd/entities/query/api/queries.server";
-import { buildAnalysisChartRows } from "@fsd/features/version-comparison/lib/build-analysis-chart-rows";
+import { buildComparisonChartRows } from "@fsd/features/version-comparison/lib/build-comparison-chart-rows";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 
 /**
@@ -20,7 +20,7 @@ function isFatalReadError(error: unknown): boolean {
 }
 
 /**
- * Analysis page loader. Besides the solution data, it returns the metrics and
+ * Comparison page loader. Besides the solution data, it returns the metrics and
  * completude rows of the saved versions, computed here on the server instead of
  * on mount in the dashboard (T5, S4). Real-time metrics of the modeling canvas
  * stay client-side.
@@ -30,7 +30,7 @@ function isFatalReadError(error: unknown): boolean {
  * the completude as unavailable instead of falling into the error boundary
  * (T9, S8). Auth failures keep redirecting exactly as before.
  */
-export async function getAnalysisData(solutionId: string) {
+export async function getComparisonData(solutionId: string) {
 	try {
 		const [solutionResult, queriesResult] = await Promise.allSettled([
 			getSolutionRequest(solutionId),
@@ -64,7 +64,7 @@ export async function getAnalysisData(solutionId: string) {
 
 		return {
 			...solution,
-			...buildAnalysisChartRows(solution.versions, queries),
+			...buildComparisonChartRows(solution.versions, queries),
 		};
 	} catch (error) {
 		// Re-lanzar errores de redirect inmediatamente para que Next.js los maneje

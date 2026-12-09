@@ -11,7 +11,7 @@ import {
 import {
 	useHandledQueries,
 	useHandledQueriesPercentage,
-	useStatisticsSummary,
+	useMetricsSummary,
 } from "@fsd/features/schema-metrics-calculation";
 
 /**
@@ -88,7 +88,7 @@ const draggedNode = schema.nodes[0];
 type MetricCallCounters = typeof metricCalls;
 
 type MountedMetrics = {
-	summary: ReturnType<typeof useStatisticsSummary>;
+	summary: ReturnType<typeof useMetricsSummary>;
 	percentage: ReturnType<typeof useHandledQueriesPercentage>;
 	handled: ReturnType<typeof useHandledQueries>;
 };
@@ -115,7 +115,7 @@ function dragChanges(frame: number): NodeChange<Node<TableData>>[] {
 function mountMetrics() {
 	return renderHook(
 		(): MountedMetrics => ({
-			summary: useStatisticsSummary(),
+			summary: useMetricsSummary(),
 			percentage: useHandledQueriesPercentage(),
 			handled: useHandledQueries(),
 		})

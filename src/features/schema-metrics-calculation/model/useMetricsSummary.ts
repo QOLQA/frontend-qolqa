@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { calculateMetricsSummary } from "@fsd/entities/solution/lib/metrics";
 import { useStructuralNodes } from "./useStructuralNodes";
 
-export function useStatisticsSummary(): StatType[] {
+export function useMetricsSummary(): StatType[] {
   const nodes = useStructuralNodes();
   const edges = useSolutionStore(useShallow((state) => state.edges));
 
