@@ -21,13 +21,33 @@ services:
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     restart: unless-stopped
     develop:
+      # Only source directories are synced. Watching the repo root made the
+      # Compose watcher register every directory (including node_modules/.venv),
+      # exhausting the macOS file-descriptor limit (soft maxfiles = 256).
       watch:
         - action: sync
-          path: ../backend-qolqa
-          target: /code
+          path: ../backend-qolqa/application
+          target: /code/application
           ignore:
             - __pycache__/
-            - .venv/
+        - action: sync
+          path: ../backend-qolqa/config
+          target: /code/config
+          ignore:
+            - __pycache__/
+        - action: sync
+          path: ../backend-qolqa/domain
+          target: /code/domain
+          ignore:
+            - __pycache__/
+        - action: sync
+          path: ../backend-qolqa/infra
+          target: /code/infra
+          ignore:
+            - __pycache__/
+        - action: sync
+          path: ../backend-qolqa/main.py
+          target: /code/main.py
         - action: rebuild
           path: ../backend-qolqa/requirements.txt
     healthcheck:
@@ -64,12 +84,42 @@ services:
         condition: service_healthy
     command: pnpm run dev
     develop:
+      # Only source directories are synced. Watching the repo root made the
+      # Compose watcher register every directory (including node_modules/.venv),
+      # exhausting the macOS file-descriptor limit (soft maxfiles = 256).
       watch:
         - action: sync
-          path: .
-          target: /code
-          ignore:
-            - node_modules/
-            - .next/
+          path: ./app
+          target: /code/app
+        - action: sync
+          path: ./components
+          target: /code/components
+        - action: sync
+          path: ./pages
+          target: /code/pages
+        - action: sync
+          path: ./public
+          target: /code/public
+        - action: sync
+          path: ./src
+          target: /code/src
+        # Root config files are only read at start-up, so restart the dev server.
+        - action: sync+restart
+          path: next.config.ts
+          target: /code/next.config.ts
+        - action: sync+restart
+          path: tsconfig.json
+          target: /code/tsconfig.json
+        - action: sync+restart
+          path: postcss.config.mjs
+          target: /code/postcss.config.mjs
+        - action: sync+restart
+          path: proxy.ts
+          target: /code/proxy.ts
+        - action: sync+restart
+          path: components.json
+          target: /code/components.json
         - action: rebuild
           path: package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
