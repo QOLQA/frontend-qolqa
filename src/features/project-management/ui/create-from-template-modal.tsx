@@ -20,6 +20,9 @@ type TemplatesState =
 	| { status: "ready"; templates: TemplateListItem[] }
 	| { status: "error" };
 
+type SubmitResult = "failed" | "submitted";
+type SubmitOutcome = SubmitResult | "invalid";
+
 /** The design's six-slot skeleton, keyed by a stable literal. */
 const SKELETON_CARDS = ["one", "two", "three", "four", "five", "six"] as const;
 
@@ -73,15 +76,23 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 
 	useEffect(() => {
 		let active = true;
-		void getTemplates().then((result) => {
-			if (!active) return;
 
-			setTemplatesState(
-				result.ok
-					? { status: "ready", templates: result.data }
-					: { status: "error" },
-			);
-		});
+		const loadTemplates = async () => {
+			try {
+				const result = await getTemplates();
+				if (!active) return;
+
+				setTemplatesState(
+					result.ok
+						? { status: "ready", templates: result.data }
+						: { status: "error" },
+				);
+			} catch {
+				if (active) setTemplatesState({ status: "error" });
+			}
+		};
+
+		void loadTemplates();
 
 		return () => {
 			active = false;
@@ -129,19 +140,30 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 		setCreateFailed(false);
 		if (!selectedSlug) return false;
 
-		let submitted = false;
-		let keepOpen = false;
+		// A single result object keeps the outcome explicit: "invalid" when the
+		// resolver rejects the values, "failed" when the create call fails or throws,
+		// and "submitted" when it succeeds.
+		const attempt: { outcome: SubmitOutcome } = { outcome: "invalid" };
 		await rhfHandleSubmit(async (data) => {
-			submitted = true;
-			const result = await onSubmit(data.name, selectedSlug);
-			keepOpen = result === false;
-			setCreateFailed(keepOpen);
+			try {
+				const result = await onSubmit(data.name, selectedSlug);
+				attempt.outcome = result === false ? "failed" : "submitted";
+			} catch {
+				attempt.outcome = "failed";
+			}
 		})();
-		return submitted && !keepOpen;
+
+		// Shared Modal contract: `false` keeps the dialog open (invalid values or a
+		// failed creation); `true` lets it close after a successful creation.
+		if (attempt.outcome === "submitted") return true;
+
+		setCreateFailed(attempt.outcome === "failed");
+		return false;
 	};
 
 	const templates =
 		templatesState.status === "ready" ? templatesState.templates : [];
+	const hasTemplates = templates.length > 0;
 
 	return (
 		<Modal
@@ -196,7 +218,7 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 					>
 						{t("modals.createFromTemplate.templatesLabel")}
 					</h3>
-					{templates.length > 0 && (
+					{hasTemplates && (
 						<p className="text-xs leading-[1.3] text-secondary-white">
 							{t("modals.createFromTemplate.templatesHint")}
 						</p>
@@ -253,13 +275,13 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 					</div>
 				)}
 
-				{templatesState.status === "ready" && templates.length === 0 && (
+				{templatesState.status === "ready" && !hasTemplates && (
 					<p className="rounded-xl border border-gray bg-terciary-gray p-6 text-center text-sm text-secondary-white">
 						{t("modals.createFromTemplate.empty")}
 					</p>
 				)}
 
-				{templates.length > 0 && (
+				{hasTemplates && (
 					<div
 						role="group"
 						aria-labelledby="template-group-label"
@@ -311,7 +333,7 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 					</div>
 				)}
 
-				{templates.length > 0 && !isSubmitting && (
+				{hasTemplates && !isSubmitting && (
 					<p className="mt-3 text-sm leading-[1.45] text-secondary-white">
 						{t("modals.createFromTemplate.readyNote")}
 					</p>

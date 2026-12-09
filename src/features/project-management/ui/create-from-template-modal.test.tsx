@@ -2,6 +2,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TemplateListItem } from "@fsd/entities/template";
+import { getTranslation } from "@fsd/shared/i18n";
+import { en } from "@fsd/shared/i18n/en";
 import { CreateFromTemplateModal } from "./create-from-template-modal";
 
 const { mockGetTemplates } = vi.hoisted(() => ({
@@ -11,6 +13,47 @@ const { mockGetTemplates } = vi.hoisted(() => ({
 vi.mock("@fsd/entities/template", () => ({
 	getTemplates: mockGetTemplates,
 }));
+
+const t = (path: string) => getTranslation(en, path);
+
+/** Expected copy comes from the dictionary, never from a raw English literal. */
+const copy = {
+	create: t("common.create"),
+	cancel: t("common.cancel"),
+	nameLabel: t("modals.createFromTemplate.nameLabel"),
+	namePlaceholder: t("modals.createFromTemplate.namePlaceholder"),
+	loading: t("modals.createFromTemplate.loading"),
+	loadingNote: t("modals.createFromTemplate.loadingNote"),
+	templatesHint: t("modals.createFromTemplate.templatesHint"),
+	empty: t("modals.createFromTemplate.empty"),
+	errorTitle: t("modals.createFromTemplate.errorTitle"),
+	errorBody: t("modals.createFromTemplate.errorBody"),
+	retry: t("modals.createFromTemplate.retry"),
+	creating: t("modals.createFromTemplate.creating"),
+	creatingNote: t("modals.createFromTemplate.creatingNote"),
+	readyNote: t("modals.createFromTemplate.readyNote"),
+	createError: t("modals.createFromTemplate.createError"),
+	nameTooShort: t("modals.addProject.nameTooShort"),
+};
+
+const templateMeta = (versions: number, queries: number) => {
+	const versionsLabel =
+		versions === 1
+			? t("modals.createFromTemplate.meta.oneVersion")
+			: t("modals.createFromTemplate.meta.manyVersions").replace(
+					"{count}",
+					String(versions),
+				);
+	const queriesLabel =
+		queries === 1
+			? t("modals.createFromTemplate.meta.oneQuery")
+			: t("modals.createFromTemplate.meta.manyQueries").replace(
+					"{count}",
+					String(queries),
+				);
+
+	return `${versionsLabel}${t("modals.createFromTemplate.meta.separator")}${queriesLabel}`;
+};
 
 const ecommerce: TemplateListItem = {
 	slug: "ecommerce",
@@ -64,18 +107,16 @@ describe("CreateFromTemplateModal", () => {
 
 		renderModal();
 
-		expect(screen.getByRole("status")).toHaveTextContent(
-			"Loading templates...",
-		);
+		expect(screen.getByRole("status")).toHaveTextContent(copy.loading);
 		expect(screen.getByRole("dialog")).toHaveAttribute("aria-busy", "true");
-		expect(screen.getByLabelText("Project Name:")).toHaveAttribute(
+		expect(screen.getByLabelText(copy.nameLabel)).toHaveAttribute(
 			"placeholder",
-			"Choose a template or write a name",
+			copy.namePlaceholder,
 		);
+		expect(screen.getByText(copy.loadingNote)).toBeInTheDocument();
 		expect(
-			screen.getByText("Select a template to create the project."),
-		).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+			screen.getByRole("button", { name: copy.create }),
+		).toBeDisabled();
 		expect(screen.queryByText("E-commerce simple")).not.toBeInTheDocument();
 
 		await act(async () => {
@@ -85,17 +126,11 @@ describe("CreateFromTemplateModal", () => {
 		expect(
 			await screen.findByRole("button", { name: /E-commerce simple/ }),
 		).toBeInTheDocument();
-		expect(screen.getByText("2 versions · 6 queries")).toBeInTheDocument();
-		expect(screen.getByText("2 versions · 5 queries")).toBeInTheDocument();
-		expect(screen.queryByText("Loading templates...")).not.toBeInTheDocument();
-		expect(
-			screen.getByText("Each one includes sample versions and queries."),
-		).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				"When you create it, the modeling view opens with the template's first version.",
-			),
-		).toBeInTheDocument();
+		expect(screen.getByText(templateMeta(2, 6))).toBeInTheDocument();
+		expect(screen.getByText(templateMeta(2, 5))).toBeInTheDocument();
+		expect(screen.queryByText(copy.loading)).not.toBeInTheDocument();
+		expect(screen.getByText(copy.templatesHint)).toBeInTheDocument();
+		expect(screen.getByText(copy.readyNote)).toBeInTheDocument();
 		expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-busy");
 	});
 
@@ -107,18 +142,36 @@ describe("CreateFromTemplateModal", () => {
 		renderModal();
 
 		expect(await screen.findByRole("alert")).toHaveTextContent(
-			"We couldn't load the templates.",
+			copy.errorTitle,
 		);
-		expect(screen.getByText("Check your connection and try again.")).toBeInTheDocument();
+		expect(screen.getByText(copy.errorBody)).toBeInTheDocument();
 
-		await user.type(screen.getByLabelText("Project Name:"), "Mi tienda");
-		await user.click(screen.getByRole("button", { name: "Try again" }));
+		await user.type(screen.getByLabelText(copy.nameLabel), "Mi tienda");
+		await user.click(screen.getByRole("button", { name: copy.retry }));
 
 		expect(
 			await screen.findByRole("button", { name: /E-commerce simple/ }),
 		).toBeInTheDocument();
 		expect(mockGetTemplates).toHaveBeenCalledTimes(2);
-		expect(screen.getByLabelText("Project Name:")).toHaveValue("Mi tienda");
+		expect(screen.getByLabelText(copy.nameLabel)).toHaveValue("Mi tienda");
+	});
+
+	it("shows the load error and retries after the template request rejects", async () => {
+		mockGetTemplates
+			.mockRejectedValueOnce(new Error("network down"))
+			.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
+		const user = userEvent.setup();
+		renderModal();
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			copy.errorTitle,
+		);
+		await user.click(screen.getByRole("button", { name: copy.retry }));
+
+		expect(
+			await screen.findByRole("button", { name: /E-commerce simple/ }),
+		).toBeInTheDocument();
+		expect(mockGetTemplates).toHaveBeenCalledTimes(2);
 	});
 
 	it("shows the empty state when the backend has no templates", async () => {
@@ -126,10 +179,10 @@ describe("CreateFromTemplateModal", () => {
 
 		renderModal();
 
+		expect(await screen.findByText(copy.empty)).toBeInTheDocument();
 		expect(
-			await screen.findByText("No templates available yet."),
-		).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+			screen.getByRole("button", { name: copy.create }),
+		).toBeDisabled();
 	});
 
 	it("keeps Create disabled until a template is selected and prefills its name", async () => {
@@ -146,22 +199,26 @@ describe("CreateFromTemplateModal", () => {
 		const travelCard = screen.getByRole("button", {
 			name: /Agencia de turismo/,
 		});
-		expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+		expect(
+			screen.getByRole("button", { name: copy.create }),
+		).toBeDisabled();
 
 		await user.click(ecommerceCard);
 
 		expect(ecommerceCard).toHaveAttribute("aria-pressed", "true");
 		expect(travelCard).toHaveAttribute("aria-pressed", "false");
-		expect(screen.getByLabelText("Project Name:")).toHaveValue(
+		expect(screen.getByLabelText(copy.nameLabel)).toHaveValue(
 			"E-commerce simple",
 		);
-		expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+		expect(
+			screen.getByRole("button", { name: copy.create }),
+		).toBeEnabled();
 
 		await user.click(travelCard);
 
 		expect(travelCard).toHaveAttribute("aria-pressed", "true");
 		expect(ecommerceCard).toHaveAttribute("aria-pressed", "false");
-		expect(screen.getByLabelText("Project Name:")).toHaveValue(
+		expect(screen.getByLabelText(copy.nameLabel)).toHaveValue(
 			"Agencia de turismo",
 		);
 	});
@@ -175,7 +232,7 @@ describe("CreateFromTemplateModal", () => {
 		renderModal();
 
 		await selectEcommerce(user);
-		const nameInput = screen.getByLabelText("Project Name:");
+		const nameInput = screen.getByLabelText(copy.nameLabel);
 		await user.clear(nameInput);
 		await user.type(nameInput, "Mi tienda");
 
@@ -193,10 +250,10 @@ describe("CreateFromTemplateModal", () => {
 		const { setOpen } = renderModal(onSubmit);
 
 		await selectEcommerce(user);
-		const nameInput = screen.getByLabelText("Project Name:");
+		const nameInput = screen.getByLabelText(copy.nameLabel);
 		await user.clear(nameInput);
 		await user.type(nameInput, "Mi tienda");
-		await user.click(screen.getByRole("button", { name: "Create" }));
+		await user.click(screen.getByRole("button", { name: copy.create }));
 
 		await waitFor(() => {
 			expect(onSubmit).toHaveBeenCalledWith("Mi tienda", "ecommerce");
@@ -211,14 +268,12 @@ describe("CreateFromTemplateModal", () => {
 		renderModal(onSubmit);
 
 		await selectEcommerce(user);
-		const nameInput = screen.getByLabelText("Project Name:");
+		const nameInput = screen.getByLabelText(copy.nameLabel);
 		await user.clear(nameInput);
 		await user.type(nameInput, "abc");
-		await user.click(screen.getByRole("button", { name: "Create" }));
+		await user.click(screen.getByRole("button", { name: copy.create }));
 
-		expect(
-			await screen.findByText("Name must be at least 4 characters long."),
-		).toBeInTheDocument();
+		expect(await screen.findByText(copy.nameTooShort)).toBeInTheDocument();
 		expect(onSubmit).not.toHaveBeenCalled();
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
 	});
@@ -236,20 +291,16 @@ describe("CreateFromTemplateModal", () => {
 		renderModal(onSubmit);
 
 		await selectEcommerce(user);
-		await user.click(screen.getByRole("button", { name: "Create" }));
+		await user.click(screen.getByRole("button", { name: copy.create }));
 
 		await waitFor(() => {
-			expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+			expect(
+				screen.getByRole("button", { name: copy.create }),
+			).toBeDisabled();
 		});
-		expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-		expect(screen.getByRole("status")).toHaveTextContent(
-			"Creating project...",
-		);
-		expect(
-			screen.getByText(
-				"The modeling view opens with the template's first version.",
-			),
-		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: copy.cancel })).toBeDisabled();
+		expect(screen.getByRole("status")).toHaveTextContent(copy.creating);
+		expect(screen.getByText(copy.creatingNote)).toBeInTheDocument();
 
 		await act(async () => {
 			resolveSubmit(undefined);
@@ -263,13 +314,91 @@ describe("CreateFromTemplateModal", () => {
 		const { setOpen } = renderModal(onSubmit);
 
 		await selectEcommerce(user);
-		await user.click(screen.getByRole("button", { name: "Create" }));
+		await user.click(screen.getByRole("button", { name: copy.create }));
 
 		expect(await screen.findByRole("alert")).toHaveTextContent(
-			"We couldn't create the project. Please try again.",
+			copy.createError,
 		);
 		expect(onSubmit).toHaveBeenCalledWith("E-commerce simple", "ecommerce");
 		expect(setOpen).not.toHaveBeenCalledWith(false);
-		expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+		expect(
+			screen.getByRole("button", { name: copy.create }),
+		).toBeEnabled();
+	});
+
+	it("stays open and reports the failure when the create request rejects", async () => {
+		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
+		const onSubmit = vi.fn<SubmitHandler>(async () => {
+			throw new Error("network down");
+		});
+		const user = userEvent.setup();
+		const { setOpen } = renderModal(onSubmit);
+
+		await selectEcommerce(user);
+		await user.click(screen.getByRole("button", { name: copy.create }));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			copy.createError,
+		);
+		expect(setOpen).not.toHaveBeenCalledWith(false);
+		expect(
+			screen.getByRole("button", { name: copy.create }),
+		).toBeEnabled();
+		expect(screen.getByRole("button", { name: copy.cancel })).toBeEnabled();
+	});
+
+	it("allows resubmitting the same selection after a failure and clears the alert on success", async () => {
+		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
+		const onSubmit = vi
+			.fn<SubmitHandler>()
+			.mockResolvedValueOnce(false)
+			.mockResolvedValueOnce(undefined);
+		const user = userEvent.setup();
+		const { setOpen } = renderModal(onSubmit);
+
+		await selectEcommerce(user);
+		await user.click(screen.getByRole("button", { name: copy.create }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			copy.createError,
+		);
+
+		await user.click(screen.getByRole("button", { name: copy.create }));
+
+		await waitFor(() => {
+			expect(onSubmit).toHaveBeenCalledTimes(2);
+		});
+		expect(onSubmit).toHaveBeenLastCalledWith(
+			"E-commerce simple",
+			"ecommerce",
+		);
+		await waitFor(() => {
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		});
+		expect(setOpen).toHaveBeenCalledWith(false);
+	});
+
+	it("clears the create failure when another template is selected", async () => {
+		mockGetTemplates.mockResolvedValueOnce({
+			ok: true,
+			data: [ecommerce, travelAgency],
+		});
+		const onSubmit = vi.fn<SubmitHandler>(async () => false);
+		const user = userEvent.setup();
+		renderModal(onSubmit);
+
+		await selectEcommerce(user);
+		await user.click(screen.getByRole("button", { name: copy.create }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			copy.createError,
+		);
+
+		await user.click(
+			screen.getByRole("button", { name: /Agencia de turismo/ }),
+		);
+
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: copy.create }),
+		).toBeEnabled();
 	});
 });
