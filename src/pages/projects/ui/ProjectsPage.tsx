@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@fsd/shared/ui/button";
-import { Plus, LogOut } from "lucide-react";
+import { Plus, LogOut, Database } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthContext } from "@fsd/features/auth";
@@ -9,6 +9,7 @@ import { Logo } from "@fsd/shared/ui/logo";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import {
   AddProjectModal,
+  CreateFromTemplateModal,
   EditProjectModal,
   DeleteProjectModal,
   useProjectsStore,
@@ -29,6 +30,8 @@ export function ProjectsPage({
 }) {
   const { t } = useTranslation();
   const [isAddProjectModalOpen, setIsAddProjectModalOpen] = useState(false);
+  const [isCreateFromTemplateModalOpen, setIsCreateFromTemplateModalOpen] =
+    useState(false);
   const [isEditProjectModalOpen, setIsEditProjectModalOpen] = useState(false);
   const [isDeleteProjectModalOpen, setIsDeleteProjectModalOpen] =
     useState(false);
@@ -46,6 +49,17 @@ export function ProjectsPage({
     const result = await createSolution(name);
     if (!result.ok) return;
 
+    router.push(`/projects/${result.data._id}/modeling`);
+  };
+
+  const handleCreateSolutionFromTemplate = async (
+    name: string,
+    templateSlug: string,
+  ) => {
+    const result = await createSolution(name, templateSlug);
+    if (!result.ok) return false;
+
+    setIsCreateFromTemplateModalOpen(false);
     router.push(`/projects/${result.data._id}/modeling`);
   };
 
@@ -100,15 +114,26 @@ export function ProjectsPage({
             logoClassName="text-blue w-36 h-16"
           />
           <div className="flex gap-[68px] items-center">
-            <Button
-              type="button"
-              onClick={() => {
-                setIsAddProjectModalOpen(true);
-              }}
-              className="text-white dark:text-white font-weight-900 cursor-pointer bg-black hover:bg-primary-gray"
-            >
-              <Plus /> {t("other.newProject")}
-            </Button>
+            <div className="flex gap-3 items-center">
+              <Button
+                type="button"
+                onClick={() => {
+                  setIsAddProjectModalOpen(true);
+                }}
+                className="text-white dark:text-white font-weight-900 cursor-pointer bg-black hover:bg-primary-gray"
+              >
+                <Plus /> {t("other.newProject")}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setIsCreateFromTemplateModalOpen(true);
+                }}
+                className="text-white dark:text-white font-weight-900 cursor-pointer border border-gray bg-transparent hover:bg-primary-gray"
+              >
+                <Database /> {t("projects.createWithTemplateButton")}
+              </Button>
+            </div>
             <div className="flex items-center gap-3">
               {user && (
                 <span className="text-white text-sm">{user.username}</span>
@@ -163,6 +188,14 @@ export function ProjectsPage({
           open={isAddProjectModalOpen}
           setOpen={setIsAddProjectModalOpen}
           onSubmit={handleAddSolution}
+        />
+      )}
+
+      {isCreateFromTemplateModalOpen && (
+        <CreateFromTemplateModal
+          open={isCreateFromTemplateModalOpen}
+          setOpen={setIsCreateFromTemplateModalOpen}
+          onSubmit={handleCreateSolutionFromTemplate}
         />
       )}
 

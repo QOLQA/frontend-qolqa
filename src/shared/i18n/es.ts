@@ -121,6 +121,25 @@ export const es = {
       creating: "Creando proyecto...",
       nameTooShort: "El nombre debe tener al menos 4 caracteres.",
     },
+    createFromTemplate: {
+      title: "Crear desde plantilla",
+      nameLabel: "Nombre del proyecto:",
+      templatesLabel: "Plantillas",
+      loading: "Cargando plantillas...",
+      empty: "Todavía no hay plantillas disponibles.",
+      errorTitle: "No pudimos cargar las plantillas.",
+      errorBody: "Revisa tu conexión e inténtalo de nuevo.",
+      retry: "Intentar de nuevo",
+      creating: "Creando proyecto...",
+      createError: "No pudimos crear el proyecto. Inténtalo de nuevo.",
+      meta: {
+        oneVersion: "1 versión",
+        manyVersions: "{count} versiones",
+        oneQuery: "1 consulta",
+        manyQueries: "{count} consultas",
+        separator: " · ",
+      },
+    },
     editProject: {
       title: "Editar proyecto",
       nameLabel: "Nombre del proyecto:",
@@ -184,6 +203,7 @@ export const es = {
   projects: {
     title: "Tus proyectos",
     newProjectButton: "Nuevo proyecto",
+    createWithTemplateButton: "Crear con plantilla",
     lastModified: "Última modificación:",
   },
 

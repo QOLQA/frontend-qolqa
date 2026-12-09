@@ -119,6 +119,25 @@ export const en = {
       creating: "Creating project...",
       nameTooShort: "Name must be at least 4 characters long.",
     },
+    createFromTemplate: {
+      title: "Create from template",
+      nameLabel: "Project Name:",
+      templatesLabel: "Templates",
+      loading: "Loading templates...",
+      empty: "No templates available yet.",
+      errorTitle: "We couldn't load the templates.",
+      errorBody: "Check your connection and try again.",
+      retry: "Try again",
+      creating: "Creating project...",
+      createError: "We couldn't create the project. Please try again.",
+      meta: {
+        oneVersion: "1 version",
+        manyVersions: "{count} versions",
+        oneQuery: "1 query",
+        manyQueries: "{count} queries",
+        separator: " · ",
+      },
+    },
     editProject: {
       title: "Edit project",
       nameLabel: "Project Name:",
@@ -181,6 +200,7 @@ export const en = {
   projects: {
     title: "Your projects",
     newProjectButton: "New project",
+    createWithTemplateButton: "Create with template",
     lastModified: "Last modified:",
   },
 

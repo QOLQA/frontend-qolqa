@@ -95,6 +95,18 @@ vi.mock("@fsd/features/project-management", () => ({
 			submit-add
 		</button>
 	),
+	CreateFromTemplateModal: ({
+		onSubmit,
+	}: {
+		onSubmit: (name: string, templateSlug: string) => unknown;
+	}) => (
+		<button
+			type="button"
+			onClick={() => void onSubmit("Atlas", "ecommerce")}
+		>
+			submit-create-from-template
+		</button>
+	),
 	EditProjectModal: ({ onSubmit }: { onSubmit: () => unknown }) => (
 		<button type="button" onClick={() => void onSubmit()}>
 			submit-edit
@@ -181,6 +193,61 @@ describe("ProjectsPage", () => {
 			expect(mockCreateSolution).toHaveBeenCalledTimes(1);
 		});
 		expect(mockPush).not.toHaveBeenCalled();
+	});
+
+	it("creates a project from the selected template and opens it", async () => {
+		mockCreateSolution.mockResolvedValueOnce({
+			ok: true,
+			data: { _id: "sol-template" },
+		});
+		const user = userEvent.setup();
+		renderPage();
+
+		await user.click(
+			screen.getByRole("button", {
+				name: /projects\.createWithTemplateButton/,
+			}),
+		);
+		await user.click(
+			screen.getByRole("button", { name: "submit-create-from-template" }),
+		);
+
+		await waitFor(() => {
+			expect(mockCreateSolution).toHaveBeenCalledWith("Atlas", "ecommerce");
+		});
+		await waitFor(() => {
+			expect(mockPush).toHaveBeenCalledWith("/projects/sol-template/modeling");
+		});
+		expect(
+			screen.queryByRole("button", { name: "submit-create-from-template" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("keeps the template modal open when creation fails", async () => {
+		mockCreateSolution.mockResolvedValueOnce({
+			ok: false,
+			status: 500,
+			detail: "boom",
+		});
+		const user = userEvent.setup();
+		renderPage();
+
+		await user.click(
+			screen.getByRole("button", {
+				name: /projects\.createWithTemplateButton/,
+			}),
+		);
+		await user.click(
+			screen.getByRole("button", { name: "submit-create-from-template" }),
+		);
+
+		await waitFor(() => {
+			expect(mockCreateSolution).toHaveBeenCalledTimes(1);
+		});
+		expect(mockPush).not.toHaveBeenCalled();
+		expect(
+			screen.getByRole("button", { name: "submit-create-from-template" }),
+		).toBeInTheDocument();
 	});
 
 	it("opens a project when its card is opened", async () => {
