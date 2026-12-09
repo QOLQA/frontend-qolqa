@@ -13,7 +13,7 @@
  */
 
 import { serverFetchWithAuth } from "@fsd/shared/api/server";
-import type { Query, Submodel, VersionBackend } from "@fsd/entities/solution";
+import type { Submodel, VersionBackend } from "@fsd/entities/solution";
 import {
 	failureFromResponse,
 	invalidResponseFailure,
@@ -26,7 +26,6 @@ const VERSIONS_ENDPOINT = "/versions";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const MISSING_SOLUTION_ID = "El identificador del proyecto es obligatorio";
 const MISSING_VERSION_ID = "El identificador de la versión es obligatorio";
-const MISSING_IMAGE = "La imagen del diagrama es obligatoria";
 const MISSING_DESCRIPTION = "La descripción de la versión no puede estar vacía";
 const INVALID_INPUT_STATUS = 400;
 
@@ -82,34 +81,6 @@ export async function saveVersionDiagram(
 		headers: JSON_HEADERS,
 		body: JSON.stringify(diagram),
 	});
-	if (!response) return networkFailure();
-	if (!response.ok) {
-		return failureFromResponse(response.status, await readJson(response));
-	}
-
-	return { ok: true, data: null };
-}
-
-/** Saves the solution queries together with the uploaded diagram image. */
-export async function saveSolutionQueriesAndImage(
-	solutionId: string,
-	queries: Query[],
-	srcImg: string,
-): Promise<ActionResult<null>> {
-	const solution = solutionId.trim();
-	if (!solution) return invalidInputFailure(MISSING_SOLUTION_ID);
-
-	const image = srcImg.trim();
-	if (!image) return invalidInputFailure(MISSING_IMAGE);
-
-	const response = await sendToBackend(
-		`${SOLUTIONS_ENDPOINT}/${encodeURIComponent(solution)}`,
-		{
-			method: "PATCH",
-			headers: JSON_HEADERS,
-			body: JSON.stringify({ queries, src_img: image }),
-		},
-	);
 	if (!response) return networkFailure();
 	if (!response.ok) {
 		return failureFromResponse(response.status, await readJson(response));

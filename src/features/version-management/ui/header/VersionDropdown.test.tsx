@@ -27,7 +27,6 @@ vi.mock("../../model/actions", () => ({
 	renameVersion: mockRenameVersion,
 	deleteVersion: mockDeleteVersion,
 	duplicateVersion: vi.fn(),
-	saveSolutionQueriesAndImage: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

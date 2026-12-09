@@ -22,7 +22,6 @@ vi.mock("../model/actions", () => ({
 	renameVersion: mockRenameVersion,
 	deleteVersion: mockDeleteVersion,
 	saveVersionDiagram: vi.fn(),
-	saveSolutionQueriesAndImage: vi.fn(),
 }));
 
 import {

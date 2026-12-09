@@ -4,6 +4,7 @@ import { Edit, Trash } from "lucide-react";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import { MoreButton } from "@fsd/shared/ui/MoreButton";
 import { SolutionImage } from "./solution-image";
+import { SolutionThumbnail } from "./solution-thumbnail";
 import { ManagedDropdownMenu } from "@fsd/shared/ui/ManagedDropdownMenu";
 import {
 	DropdownMenuContent,
@@ -23,6 +24,7 @@ export function SolutionCard({
 	_id,
 	name,
 	src_img = "",
+	preview,
 	last_updated_at,
 	onRequestDelete,
 	onRequestEdit,
@@ -51,11 +53,19 @@ export function SolutionCard({
 				className="focus:rounded-2xl"
 			>
 				<div className="project__thumbnail">
-					<SolutionImage
-						src={src_img}
-						alt="Project thumbnail"
-						className="project__thumbnail-img"
-					/>
+					{preview ? (
+						<SolutionThumbnail
+							preview={preview}
+							name={name}
+							className="project__thumbnail-img"
+						/>
+					) : (
+						<SolutionImage
+							src={src_img}
+							alt="Project thumbnail"
+							className="project__thumbnail-img"
+						/>
+					)}
 				</div>
 				<div className="project__info">
 					<div className="flex items-center justify-between">
