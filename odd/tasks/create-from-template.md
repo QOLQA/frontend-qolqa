@@ -28,7 +28,7 @@ follows the normal open-project flow. Backend is external; contract below.
 | T4 | S1-S4, S7 | Template picker modal (design 01 + 04 states), header button in `ProjectsPage`, i18n en/es, tests | gentle-ai-worker | c14e456, 080306a, 4fb8a9a |
 
 | T5 | S7 | Fix the 6 review advisories of lineage review-9eb66dfe432f7d04 (L8) | gentle-ai-worker | 4b964f0 |
-| T6 | S9, S10 | Template detail action (`GET /templates/:slug`) + master-detail picker (design 06) reusing the solution thumbnail | gentle-ai-worker | |
+| T6 | S9, S10 | Template detail action (`GET /templates/:slug`) + master-detail picker (design 06) reusing the solution thumbnail | gentle-ai-worker | 50dbb6d, 7849325 |
 
 ## Log
 
@@ -44,3 +44,4 @@ follows the normal open-project flow. Backend is external; contract below.
 - L10: T5 done (4b964f0): rejection handling for load and submit, SubmitOutcome object, hasTemplates gate, dictionary-derived test copy + en/es parity test, failure-recovery tests. 97/97 tests.
 - L11: Design iteration (request: show more info, e.g. table names): new directions design/template-picker/05-grid-detail, 06-master-detail, 07-rich-cards; 01-04 kept. Any of them requires extending the template contract (tables/versions/queries detail).
 - L12: "mira me gusta la version 6 podrias implementarla y darme tambien que es lo que cambiaria, en caso en el backend tambien se necesite realizar cambios ps primero dame ese reporte para pasarle los cambios, ahora en cuanto al svg dime de que forma estarias trabajando para que se pueda ver, eso lo guardaria en el backend ya por defecto?"
+- L13: T6 done (50dbb6d entity detail action, 7849325 master-detail picker): 253/253 tests, eslint clean, tsc only the 5 pre-existing errors. Decision: Crear stays enabled while the detail loads (creation only needs the slug). Follow-ups: slug pattern duplicated in entities/template and pages/projects actions; 1000px modal has no max-height scroll.
