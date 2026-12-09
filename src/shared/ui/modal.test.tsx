@@ -127,6 +127,33 @@ describe("Modal", () => {
 		});
 	});
 
+	describe("content wrapper", () => {
+		const renderModal = (bodyClassName?: string) => {
+			render(
+				<Modal
+					title="New collection"
+					open
+					setOpen={vi.fn()}
+					bodyClassName={bodyClassName}
+				>
+					<input aria-label="name" />
+				</Modal>,
+			);
+			return screen.getByLabelText("name").parentElement;
+		};
+
+		it("keeps the default content padding when no bodyClassName is given", () => {
+			const body = renderModal();
+			expect(body).toHaveClass("pt-4", "pb-4");
+			expect(body?.className).not.toMatch(/overflow|min-h/);
+		});
+
+		it("adds bodyClassName to the content wrapper and keeps the default padding", () => {
+			const body = renderModal("min-h-0 overflow-y-auto");
+			expect(body).toHaveClass("pt-4", "pb-4", "min-h-0", "overflow-y-auto");
+		});
+	});
+
 	describe("Enter key", () => {
 		const renderWithField = (field: "input" | "textarea") => {
 			const onSubmit = vi.fn();
