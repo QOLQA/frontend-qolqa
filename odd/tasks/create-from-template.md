@@ -15,6 +15,8 @@ follows the normal open-project flow. Backend is external; contract below.
 - S6: "abria una nueva api para en listar la lista de plantillas dispoinibles" — agreed contract `GET /templates` → `200` `[{ "slug": "ecommerce", "name": "E-commerce simple", "description": "Productos, clientes, pedidos y pagos", "versions_count": 2, "queries_count": 6 }]`.
 - S7: "quiero que implementes en otra rama con el diseno 1 con sus pantallas de carga y de error que esta en la 4" — grid of icon cards (01) plus loading skeleton, creating state and error with retry (04). Project name input prefilled with the selected template name, editable; Crear disabled until a template is selected.
 - S8: "quiero que agregues al gitignore eso de disign para que no se commitee" — `design/` ignored by git.
+- S9: "me gusta la version 6 podrias implementarla" — implement design `design/template-picker/06-master-detail.html` (master-detail, ~1000px modal: left template list, right detail with v1 / v2 side by side, each with schema thumbnail, purpose and table chips with field counts, queries list below), replacing the 01 grid; keep 04 behaviors (loading, error + retry, empty, creating, Crear disabled until selection, editable prefilled name).
+- S10: Detail contract `GET /templates/:slug` → `200` `{ "slug", "name", "description", "versions_count", "queries_count", "tables_count", "versions": [{ "name": "project v1.0", "purpose": "Normalizada: referencias entre colecciones", "tables": [{ "name": "orders", "fields_count": 6 }], "preview": { "nodes": [{ "id", "x", "y", "submodel", "cols", "nested_rows" }], "edges": [{ "source", "target" }], "total_nodes" } }], "queries": [{ "full_query", "collections": ["orders"] }] }`; `404` unknown/inactive slug. `preview` uses the same shape as the project thumbnail `SolutionPreview`; the SVG is drawn by the front, never stored. `GET /templates` list stays unchanged.
 
 ## Tasks
 
@@ -26,6 +28,7 @@ follows the normal open-project flow. Backend is external; contract below.
 | T4 | S1-S4, S7 | Template picker modal (design 01 + 04 states), header button in `ProjectsPage`, i18n en/es, tests | gentle-ai-worker | c14e456, 080306a, 4fb8a9a |
 
 | T5 | S7 | Fix the 6 review advisories of lineage review-9eb66dfe432f7d04 (L8) | gentle-ai-worker | 4b964f0 |
+| T6 | S9, S10 | Template detail action (`GET /templates/:slug`) + master-detail picker (design 06) reusing the solution thumbnail | gentle-ai-worker | |
 
 ## Log
 
@@ -40,3 +43,4 @@ follows the normal open-project flow. Backend is external; contract below.
 - L9: "arregla las 6 observaciones" — T5 opened for the L8 advisories.
 - L10: T5 done (4b964f0): rejection handling for load and submit, SubmitOutcome object, hasTemplates gate, dictionary-derived test copy + en/es parity test, failure-recovery tests. 97/97 tests.
 - L11: Design iteration (request: show more info, e.g. table names): new directions design/template-picker/05-grid-detail, 06-master-detail, 07-rich-cards; 01-04 kept. Any of them requires extending the template contract (tables/versions/queries detail).
+- L12: "mira me gusta la version 6 podrias implementarla y darme tambien que es lo que cambiaria, en caso en el backend tambien se necesite realizar cambios ps primero dame ese reporte para pasarle los cambios, ahora en cuanto al svg dime de que forma estarias trabajando para que se pueda ver, eso lo guardaria en el backend ya por defecto?"
