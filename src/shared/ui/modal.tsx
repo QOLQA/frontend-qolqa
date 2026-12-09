@@ -27,6 +27,8 @@ interface ModalProps {
 	cancelLabel?: string;
 	/** Disables both actions while an async submit is running. */
 	isSubmitting?: boolean;
+	/** Disables only the primary action, leaving cancel available. */
+	submitDisabled?: boolean;
 	/** Use "alertdialog" for confirmations that interrupt the user's flow. */
 	role?: "dialog" | "alertdialog";
 }
@@ -45,6 +47,7 @@ export function Modal({
 	submitLabel,
 	cancelLabel,
 	isSubmitting = false,
+	submitDisabled = false,
 	role,
 }: ModalProps) {
 	const { t } = useTranslation();
@@ -79,6 +82,8 @@ export function Modal({
 	};
 
 	const handleSubmit = async () => {
+		if (submitDisabled) return;
+
 		const result = await onSubmit?.();
 		if (result !== false) {
 			handleClose();
@@ -164,7 +169,7 @@ export function Modal({
 						variant="success"
 						type="button"
 						onClick={handleSubmit}
-						disabled={isSubmitting}
+						disabled={isSubmitting || submitDisabled}
 						className="min-w-[6rem] cursor-pointer !text-h3"
 					>
 						{submitLabel ??

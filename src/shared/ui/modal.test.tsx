@@ -58,6 +58,65 @@ describe("Modal", () => {
 		expect(screen.getByLabelText("Collection name")).toBe(input);
 	});
 
+	describe("action availability", () => {
+		const renderModal = ({
+			submitDisabled,
+			isSubmitting,
+			onSubmit,
+		}: {
+			submitDisabled?: boolean;
+			isSubmitting?: boolean;
+			onSubmit?: () => void | boolean | Promise<void | boolean>;
+		} = {}) => {
+			const setOpen = vi.fn();
+			render(
+				<Modal
+					title="New collection"
+					open
+					setOpen={setOpen}
+					onSubmit={onSubmit}
+					submitDisabled={submitDisabled}
+					isSubmitting={isSubmitting}
+				>
+					<input aria-label="name" />
+				</Modal>,
+			);
+			return {
+				create: screen.getByRole("button", { name: "common.create" }),
+				cancel: screen.getByRole("button", { name: "common.cancel" }),
+				setOpen,
+			};
+		};
+
+		it("keeps both actions enabled by default", () => {
+			const { create, cancel } = renderModal();
+			expect(create).toBeEnabled();
+			expect(cancel).toBeEnabled();
+		});
+
+		it("disables only the primary action when submitDisabled is set", () => {
+			const { create, cancel } = renderModal({ submitDisabled: true });
+			expect(create).toBeDisabled();
+			expect(cancel).toBeEnabled();
+		});
+
+		it("does not submit from Enter while submitDisabled is set", () => {
+			const onSubmit = vi.fn();
+			renderModal({ submitDisabled: true, onSubmit });
+
+			fireEvent.keyDown(screen.getByLabelText("name"), { key: "Enter" });
+
+			expect(onSubmit).not.toHaveBeenCalled();
+		});
+
+		it("still disables both actions and marks the dialog busy while submitting", () => {
+			const { create, cancel } = renderModal({ isSubmitting: true });
+			expect(create).toBeDisabled();
+			expect(cancel).toBeDisabled();
+			expect(screen.getByRole("dialog")).toHaveAttribute("aria-busy", "true");
+		});
+	});
+
 	describe("Enter key", () => {
 		const renderWithField = (field: "input" | "textarea") => {
 			const onSubmit = vi.fn();
