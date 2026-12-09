@@ -26,8 +26,11 @@ const SOLUTIONS_ENDPOINT = "/solutions";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const BLANK_NAME_MESSAGE = "El nombre del proyecto no puede estar vacío";
 const BLANK_ID_MESSAGE = "El identificador del proyecto es obligatorio";
+const INVALID_TEMPLATE_MESSAGE = "El identificador de la plantilla no es válido";
 const INVALID_INPUT_STATUS = 400;
 const NOT_FOUND = 404;
+/** Slug chosen by the backend (`GET /templates`): lowercase letters, digits, dashes. */
+const TEMPLATE_SLUG_PATTERN = /^[a-z0-9-]+$/;
 
 interface CreatedSolution {
 	_id: string;
@@ -76,16 +79,32 @@ const blankIdFailure = (): ActionFailure => ({
 	detail: BLANK_ID_MESSAGE,
 });
 
+const invalidTemplateFailure = (): ActionFailure => ({
+	ok: false,
+	status: INVALID_INPUT_STATUS,
+	detail: INVALID_TEMPLATE_MESSAGE,
+});
+
 async function createSolutionOnBackend(
 	name: string,
+	template?: string,
 ): Promise<ActionResult<CreatedSolution>> {
 	const trimmed = name.trim();
 	if (!trimmed) return blankNameFailure();
 
+	const trimmedTemplate = template?.trim() ?? "";
+	if (trimmedTemplate && !TEMPLATE_SLUG_PATTERN.test(trimmedTemplate)) {
+		return invalidTemplateFailure();
+	}
+
 	const response = await sendToBackend(SOLUTIONS_ENDPOINT, {
 		method: "POST",
 		headers: JSON_HEADERS,
-		body: JSON.stringify({ name: trimmed }),
+		body: JSON.stringify(
+			trimmedTemplate
+				? { name: trimmed, template: trimmedTemplate }
+				: { name: trimmed },
+		),
 	});
 	if (!response) return networkFailure();
 	if (!response.ok) {
@@ -99,11 +118,16 @@ async function createSolutionOnBackend(
 	return { ok: true, data: { _id: createdId } };
 }
 
-/** Creates a project; the page navigates to the returned id. */
+/**
+ * Creates a project; the page navigates to the returned id. Without a template
+ * slug the body stays `{ name }`, so normal creation is unchanged; a blank slug
+ * is treated as no template and an invalid one never reaches the backend.
+ */
 export async function createSolution(
 	name: string,
+	template?: string,
 ): Promise<ActionResult<CreatedSolution>> {
-	return createSolutionOnBackend(name);
+	return createSolutionOnBackend(name, template);
 }
 
 /** Creates the practice project; the tour only needs the new id. */
