@@ -19,9 +19,9 @@ import {
 	failureFromResponse,
 	invalidResponseFailure,
 	networkFailure,
-	type ActionFailure,
 	type ActionResult,
 } from "@fsd/shared/api/action-results";
+import { invalidTemplateSlugFailure, isTemplateSlug } from "../model/slug";
 import type {
 	TemplateDetail,
 	TemplateListItem,
@@ -32,10 +32,6 @@ import type {
 } from "../model/template";
 
 const TEMPLATES_ENDPOINT = "/templates";
-const INVALID_TEMPLATE_MESSAGE = "El identificador de la plantilla no es válido";
-const INVALID_INPUT_STATUS = 400;
-/** Slug chosen by the backend (`GET /templates`): lowercase letters, digits, dashes. */
-const TEMPLATE_SLUG_PATTERN = /^[a-z0-9-]+$/;
 
 const readJson = async (response: Response): Promise<unknown> => {
 	try {
@@ -182,12 +178,6 @@ const toTemplateDetail = (detail: TemplateDetail): TemplateDetail => ({
 	})),
 });
 
-const invalidTemplateSlugFailure = (): ActionFailure => ({
-	ok: false,
-	status: INVALID_INPUT_STATUS,
-	detail: INVALID_TEMPLATE_MESSAGE,
-});
-
 /**
  * Lists the templates the picker offers. An empty list is a success so the
  * modal can show its empty state.
@@ -223,7 +213,7 @@ export async function getTemplate(
 	slug: string,
 ): Promise<ActionResult<TemplateDetail>> {
 	const trimmed = slug.trim();
-	if (!TEMPLATE_SLUG_PATTERN.test(trimmed)) return invalidTemplateSlugFailure();
+	if (!isTemplateSlug(trimmed)) return invalidTemplateSlugFailure();
 
 	const response = await sendToBackend(
 		`${TEMPLATES_ENDPOINT}/${encodeURIComponent(trimmed)}`,
