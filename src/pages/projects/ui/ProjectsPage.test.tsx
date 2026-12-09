@@ -195,6 +195,21 @@ describe("ProjectsPage", () => {
 		expect(mockPush).not.toHaveBeenCalled();
 	});
 
+	it("exposes the template button as a dialog trigger", async () => {
+		const user = userEvent.setup();
+		renderPage();
+
+		const templateButton = screen.getByRole("button", {
+			name: /projects\.createWithTemplateButton/,
+		});
+		expect(templateButton).toHaveAttribute("aria-haspopup", "dialog");
+		expect(templateButton).toHaveAttribute("aria-expanded", "false");
+
+		await user.click(templateButton);
+
+		expect(templateButton).toHaveAttribute("aria-expanded", "true");
+	});
+
 	it("creates a project from the selected template and opens it", async () => {
 		mockCreateSolution.mockResolvedValueOnce({
 			ok: true,

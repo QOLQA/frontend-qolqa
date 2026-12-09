@@ -62,10 +62,12 @@ describe("Modal", () => {
 		const renderModal = ({
 			submitDisabled,
 			isSubmitting,
+			isBusy,
 			onSubmit,
 		}: {
 			submitDisabled?: boolean;
 			isSubmitting?: boolean;
+			isBusy?: boolean;
 			onSubmit?: () => void | boolean | Promise<void | boolean>;
 		} = {}) => {
 			const setOpen = vi.fn();
@@ -77,6 +79,7 @@ describe("Modal", () => {
 					onSubmit={onSubmit}
 					submitDisabled={submitDisabled}
 					isSubmitting={isSubmitting}
+					isBusy={isBusy}
 				>
 					<input aria-label="name" />
 				</Modal>,
@@ -107,6 +110,13 @@ describe("Modal", () => {
 			fireEvent.keyDown(screen.getByLabelText("name"), { key: "Enter" });
 
 			expect(onSubmit).not.toHaveBeenCalled();
+		});
+
+		it("marks the dialog busy without disabling actions when isBusy is set", () => {
+			const { create, cancel } = renderModal({ isBusy: true });
+			expect(screen.getByRole("dialog")).toHaveAttribute("aria-busy", "true");
+			expect(create).toBeEnabled();
+			expect(cancel).toBeEnabled();
 		});
 
 		it("still disables both actions and marks the dialog busy while submitting", () => {

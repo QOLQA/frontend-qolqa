@@ -29,6 +29,8 @@ interface ModalProps {
 	isSubmitting?: boolean;
 	/** Disables only the primary action, leaving cancel available. */
 	submitDisabled?: boolean;
+	/** Marks the dialog busy without disabling actions (e.g. an initial data load). */
+	isBusy?: boolean;
 	/** Use "alertdialog" for confirmations that interrupt the user's flow. */
 	role?: "dialog" | "alertdialog";
 }
@@ -48,6 +50,7 @@ export function Modal({
 	cancelLabel,
 	isSubmitting = false,
 	submitDisabled = false,
+	isBusy = false,
 	role,
 }: ModalProps) {
 	const { t } = useTranslation();
@@ -108,7 +111,7 @@ export function Modal({
 			onClick={handleBackdropClick}
 			onKeyDown={handleKeyDown}
 			role={role}
-			aria-busy={isSubmitting || undefined}
+			aria-busy={isSubmitting || isBusy || undefined}
 			className="backdrop:bg-black/80 backdrop:backdrop-blur-sm bg-transparent p-0 max-w-none max-h-none m-auto"
 		>
 			<div

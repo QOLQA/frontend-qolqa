@@ -122,13 +122,18 @@ export const en = {
     createFromTemplate: {
       title: "Create from template",
       nameLabel: "Project Name:",
+      namePlaceholder: "Choose a template or write a name",
       templatesLabel: "Templates",
+      templatesHint: "Each one includes sample versions and queries.",
       loading: "Loading templates...",
+      loadingNote: "Select a template to create the project.",
       empty: "No templates available yet.",
       errorTitle: "We couldn't load the templates.",
       errorBody: "Check your connection and try again.",
       retry: "Try again",
       creating: "Creating project...",
+      creatingNote: "The modeling view opens with the template's first version.",
+      readyNote: "When you create it, the modeling view opens with the template's first version.",
       createError: "We couldn't create the project. Please try again.",
       meta: {
         oneVersion: "1 version",

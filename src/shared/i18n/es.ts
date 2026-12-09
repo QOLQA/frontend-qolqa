@@ -124,13 +124,18 @@ export const es = {
     createFromTemplate: {
       title: "Crear desde plantilla",
       nameLabel: "Nombre del proyecto:",
+      namePlaceholder: "Elige una plantilla o escribe un nombre",
       templatesLabel: "Plantillas",
+      templatesHint: "Cada una trae versiones y consultas de ejemplo.",
       loading: "Cargando plantillas...",
+      loadingNote: "Selecciona una plantilla para poder crear el proyecto.",
       empty: "Todavía no hay plantillas disponibles.",
       errorTitle: "No pudimos cargar las plantillas.",
       errorBody: "Revisa tu conexión e inténtalo de nuevo.",
       retry: "Intentar de nuevo",
       creating: "Creando proyecto...",
+      creatingNote: "Se abrirá el modelado con la primera versión de la plantilla.",
+      readyNote: "Al crear, se abrirá el modelado con la primera versión de la plantilla.",
       createError: "No pudimos crear el proyecto. Inténtalo de nuevo.",
       meta: {
         oneVersion: "1 versión",

@@ -67,6 +67,14 @@ describe("CreateFromTemplateModal", () => {
 		expect(screen.getByRole("status")).toHaveTextContent(
 			"Loading templates...",
 		);
+		expect(screen.getByRole("dialog")).toHaveAttribute("aria-busy", "true");
+		expect(screen.getByLabelText("Project Name:")).toHaveAttribute(
+			"placeholder",
+			"Choose a template or write a name",
+		);
+		expect(
+			screen.getByText("Select a template to create the project."),
+		).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
 		expect(screen.queryByText("E-commerce simple")).not.toBeInTheDocument();
 
@@ -80,6 +88,15 @@ describe("CreateFromTemplateModal", () => {
 		expect(screen.getByText("2 versions · 6 queries")).toBeInTheDocument();
 		expect(screen.getByText("2 versions · 5 queries")).toBeInTheDocument();
 		expect(screen.queryByText("Loading templates...")).not.toBeInTheDocument();
+		expect(
+			screen.getByText("Each one includes sample versions and queries."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"When you create it, the modeling view opens with the template's first version.",
+			),
+		).toBeInTheDocument();
+		expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-busy");
 	});
 
 	it("shows the load error, keeps the typed name and reloads templates on retry", async () => {
@@ -228,6 +245,11 @@ describe("CreateFromTemplateModal", () => {
 		expect(screen.getByRole("status")).toHaveTextContent(
 			"Creating project...",
 		);
+		expect(
+			screen.getByText(
+				"The modeling view opens with the template's first version.",
+			),
+		).toBeInTheDocument();
 
 		await act(async () => {
 			resolveSubmit(undefined);

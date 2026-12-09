@@ -152,6 +152,7 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 			submitLabel={t("common.create")}
 			isSubmitting={isSubmitting}
 			submitDisabled={!selectedSlug}
+			isBusy={templatesState.status === "loading"}
 		>
 			<div className="flex flex-col">
 				<div className="flex flex-col gap-1">
@@ -165,6 +166,7 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 						<input
 							type="text"
 							id="template-project-name"
+							placeholder={t("modals.createFromTemplate.namePlaceholder")}
 							{...register("name", {
 								onChange: () => {
 									setIsNameEdited(true);
@@ -194,6 +196,11 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 					>
 						{t("modals.createFromTemplate.templatesLabel")}
 					</h3>
+					{templates.length > 0 && (
+						<p className="text-xs leading-[1.3] text-secondary-white">
+							{t("modals.createFromTemplate.templatesHint")}
+						</p>
+					)}
 				</div>
 
 				{templatesState.status === "loading" && (
@@ -213,6 +220,9 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 								</div>
 							))}
 						</div>
+						<p className="mt-3 text-sm leading-[1.45] text-secondary-white">
+							{t("modals.createFromTemplate.loadingNote")}
+						</p>
 					</>
 				)}
 
@@ -301,17 +311,28 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 					</div>
 				)}
 
-				{isSubmitting && (
-					<p
-						role="status"
-						className="mt-4 flex items-center justify-center gap-2.5 text-sm text-secondary-white"
-					>
-						<span
-							aria-hidden="true"
-							className="size-4 animate-spin rounded-full border-2 border-gray border-t-white"
-						/>
-						{t("modals.createFromTemplate.creating")}
+				{templates.length > 0 && !isSubmitting && (
+					<p className="mt-3 text-sm leading-[1.45] text-secondary-white">
+						{t("modals.createFromTemplate.readyNote")}
 					</p>
+				)}
+
+				{isSubmitting && (
+					<>
+						<p
+							role="status"
+							className="mt-4 flex items-center justify-center gap-2.5 text-sm text-secondary-white"
+						>
+							<span
+								aria-hidden="true"
+								className="size-4 animate-spin rounded-full border-2 border-gray border-t-white"
+							/>
+							{t("modals.createFromTemplate.creating")}
+						</p>
+						<p className="mt-3 text-sm leading-[1.45] text-secondary-white">
+							{t("modals.createFromTemplate.creatingNote")}
+						</p>
+					</>
 				)}
 
 				{createFailed && (

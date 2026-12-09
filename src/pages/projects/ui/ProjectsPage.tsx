@@ -126,6 +126,8 @@ export function ProjectsPage({
               </Button>
               <Button
                 type="button"
+                aria-haspopup="dialog"
+                aria-expanded={isCreateFromTemplateModalOpen}
                 onClick={() => {
                   setIsCreateFromTemplateModalOpen(true);
                 }}
