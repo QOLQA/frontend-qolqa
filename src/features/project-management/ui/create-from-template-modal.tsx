@@ -5,10 +5,16 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Check, CircleAlert, Database } from "lucide-react";
-import { getTemplates, type TemplateListItem } from "@fsd/entities/template";
+import {
+	getTemplate,
+	getTemplates,
+	type TemplateDetail,
+	type TemplateListItem,
+} from "@fsd/entities/template";
 import { cn } from "@fsd/shared/lib/classnames";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import { Modal } from "@fsd/shared/ui/modal";
+import { TemplateDetailPanel } from "./template-detail-panel";
 
 const schema = z.object({
 	name: z.string().trim().min(4),
@@ -20,11 +26,18 @@ type TemplatesState =
 	| { status: "ready"; templates: TemplateListItem[] }
 	| { status: "error" };
 
+type DetailState =
+	| { status: "idle" }
+	| { status: "loading" }
+	| { status: "ready"; detail: TemplateDetail }
+	| { status: "error" };
+
 type SubmitResult = "failed" | "submitted";
 type SubmitOutcome = SubmitResult | "invalid";
 
-/** The design's six-slot skeleton, keyed by a stable literal. */
-const SKELETON_CARDS = ["one", "two", "three", "four", "five", "six"] as const;
+/** The design's five-slot list skeleton and two-slot detail skeleton. */
+const SKELETON_ROWS = ["one", "two", "three", "four", "five"] as const;
+const SKELETON_PANELS = ["one", "two"] as const;
 
 interface CreateFromTemplateModalProps {
 	open: boolean;
@@ -62,6 +75,10 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 	});
 	const [loadAttempt, setLoadAttempt] = useState(0);
 	const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+	const [detailState, setDetailState] = useState<DetailState>({
+		status: "idle",
+	});
+	const [detailAttempt, setDetailAttempt] = useState(0);
 	const [isNameEdited, setIsNameEdited] = useState(false);
 	const [createFailed, setCreateFailed] = useState(false);
 
@@ -99,14 +116,58 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 		};
 	}, [loadAttempt]);
 
+	// The `active` flag drops a stale detail: selecting another template
+	// re-runs this effect, so a slower previous response cannot overwrite the
+	// newer one (user clicks A then B quickly and B must win).
+	useEffect(() => {
+		if (!selectedSlug) return;
+
+		let active = true;
+
+		const loadDetail = async () => {
+			try {
+				const result = await getTemplate(selectedSlug);
+				if (!active) return;
+
+				setDetailState(
+					result.ok
+						? { status: "ready", detail: result.data }
+						: { status: "error" },
+				);
+			} catch {
+				if (active) setDetailState({ status: "error" });
+			}
+		};
+
+		void loadDetail();
+
+		return () => {
+			active = false;
+		};
+	}, [selectedSlug, detailAttempt]);
+
 	const handleRetry = () => {
 		setTemplatesState({ status: "loading" });
 		setLoadAttempt((attempt) => attempt + 1);
 	};
 
+	const handleRetryDetail = () => {
+		setDetailState({ status: "loading" });
+		setDetailAttempt((attempt) => attempt + 1);
+	};
+
 	const handleSelectTemplate = (template: TemplateListItem) => {
+		const isSameSelection = selectedSlug === template.slug;
+
 		setSelectedSlug(template.slug);
 		setCreateFailed(false);
+
+		// Selecting starts the detail request (unless that detail is already on
+		// screen); re-selecting after an error retries it.
+		if (!isSameSelection || detailState.status !== "ready") {
+			setDetailState({ status: "loading" });
+			setDetailAttempt((attempt) => attempt + 1);
+		}
 
 		// Until the user types, the selected template names the project.
 		if (!isNameEdited) {
@@ -175,6 +236,7 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 			isSubmitting={isSubmitting}
 			submitDisabled={!selectedSlug}
 			isBusy={templatesState.status === "loading"}
+			contentClassName="w-[1000px]"
 		>
 			<div className="flex flex-col">
 				<div className="flex flex-col gap-1">
@@ -230,17 +292,25 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 						<p role="status" className="mb-2.5 text-xs text-secondary-white">
 							{t("modals.createFromTemplate.loading")}
 						</p>
-						<div className="grid grid-cols-3 gap-3" aria-hidden="true">
-							{SKELETON_CARDS.map((card) => (
-								<div
-									key={card}
-									className="flex min-h-[118px] flex-col items-center justify-center gap-2.5 rounded-xl border border-gray bg-terciary-gray p-4"
-								>
-									<span className="size-[34px] animate-pulse rounded-full bg-cuartenary-gray" />
-									<span className="h-[10px] w-[72%] animate-pulse rounded bg-cuartenary-gray" />
-									<span className="h-[9px] w-[52%] animate-pulse rounded bg-cuartenary-gray" />
-								</div>
-							))}
+						<div
+							className="grid grid-cols-[264px_minmax(0,1fr)] items-start gap-4"
+							aria-hidden="true"
+						>
+							<div className="flex flex-col gap-1.5">
+								{SKELETON_ROWS.map((row) => (
+									<div
+										key={row}
+										className="flex min-h-14 items-center gap-2 rounded-[10px] border border-gray bg-terciary-gray px-3 py-2"
+									>
+										<span className="size-[18px] shrink-0 animate-pulse rounded-full bg-cuartenary-gray" />
+										<span className="flex w-full flex-col gap-1.5">
+											<span className="h-[10px] w-[72%] animate-pulse rounded bg-cuartenary-gray" />
+											<span className="h-[9px] w-[52%] animate-pulse rounded bg-cuartenary-gray" />
+										</span>
+									</div>
+								))}
+							</div>
+							<div className="min-h-[280px] rounded-xl border border-gray bg-terciary-gray" />
 						</div>
 						<p className="mt-3 text-sm leading-[1.45] text-secondary-white">
 							{t("modals.createFromTemplate.loadingNote")}
@@ -282,54 +352,128 @@ function TemplatePicker({ setOpen, onSubmit }: TemplatePickerProps) {
 				)}
 
 				{hasTemplates && (
-					<div
-						role="group"
-						aria-labelledby="template-group-label"
-						className="grid grid-cols-3 gap-3"
-					>
-						{templates.map((template) => {
-							const isSelected = selectedSlug === template.slug;
+					<div className="grid grid-cols-[264px_minmax(0,1fr)] items-start gap-4">
+						<div className="flex flex-col">
+							<div
+								role="group"
+								aria-labelledby="template-group-label"
+								className="flex flex-col gap-1.5"
+							>
+								{templates.map((template) => {
+									const isSelected = selectedSlug === template.slug;
 
-							return (
-								<button
-									key={template.slug}
-									type="button"
-									aria-pressed={isSelected}
-									disabled={isSubmitting}
-									onClick={() => handleSelectTemplate(template)}
-									className={cn(
-										"relative flex min-h-[118px] flex-col items-center justify-center gap-1.5 rounded-xl border bg-terciary-gray text-center text-white transition-colors hover:border-lighter-gray hover:bg-cuartenary-gray focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50",
-										isSelected
-											? "border-2 border-white bg-cuartenary-gray p-[13px_11px]"
-											: "border-gray p-3.5",
-									)}
-								>
-									<span
-										aria-hidden="true"
-										className={cn(
-											"text-secondary-white",
-											isSelected && "text-white",
-										)}
+									return (
+										<button
+											key={template.slug}
+											type="button"
+											aria-pressed={isSelected}
+											disabled={isSubmitting}
+											onClick={() => handleSelectTemplate(template)}
+											className={cn(
+												"flex w-full min-h-14 items-center gap-2 rounded-[10px] bg-terciary-gray text-left text-white transition-colors hover:border-lighter-gray hover:bg-cuartenary-gray focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50",
+												isSelected
+													? "border-2 border-white bg-cuartenary-gray px-[11px] py-[7px]"
+													: "border border-gray px-3 py-2",
+											)}
+										>
+											<Database
+												aria-hidden="true"
+												strokeWidth={1.6}
+												className={cn(
+													"size-[18px] shrink-0",
+													isSelected ? "text-white" : "text-secondary-white",
+												)}
+											/>
+											<span className="flex min-w-0 flex-col gap-0.5">
+												<span className="text-[13px] font-medium leading-[1.25]">
+													{template.name}
+												</span>
+												<span className="text-[11px] leading-[1.25] text-secondary-white">
+													{formatTemplateMeta(template)}
+												</span>
+											</span>
+											{isSelected && (
+												<span
+													aria-hidden="true"
+													className="ml-auto grid size-[18px] shrink-0 place-items-center rounded-full bg-blue text-white"
+												>
+													<Check className="size-[11px]" strokeWidth={3} />
+												</span>
+											)}
+										</button>
+									);
+								})}
+							</div>
+							<p className="mt-2 mx-0.5 text-[11px] leading-[1.4] text-secondary-white">
+								{t("modals.createFromTemplate.listHint")}
+							</p>
+						</div>
+
+						<div className="flex flex-col">
+							{detailState.status === "idle" && (
+								<p className="rounded-xl border border-gray bg-terciary-gray p-6 text-center text-sm text-secondary-white">
+									{t("modals.createFromTemplate.detailPlaceholder")}
+								</p>
+							)}
+
+							{detailState.status === "loading" && (
+								<div className="flex flex-col gap-3 rounded-xl border border-gray bg-terciary-gray p-3.5">
+									<p
+										role="status"
+										className="flex items-center gap-2.5 text-sm text-secondary-white"
 									>
-										<Database className="size-[30px]" strokeWidth={1.6} />
-									</span>
-									<span className="text-base font-medium leading-[1.3]">
-										{template.name}
-									</span>
-									<span className="text-xs leading-[1.3] text-secondary-white">
-										{formatTemplateMeta(template)}
-									</span>
-									{isSelected && (
 										<span
 											aria-hidden="true"
-											className="absolute top-2.5 right-2.5 grid size-[22px] place-items-center rounded-full bg-blue text-white"
+											className="size-4 animate-spin rounded-full border-2 border-gray border-t-white"
+										/>
+										{t("modals.createFromTemplate.detailLoading")}
+									</p>
+									<div className="grid grid-cols-2 gap-3" aria-hidden="true">
+										{SKELETON_PANELS.map((panel) => (
+											<div
+												key={panel}
+												className="flex min-h-[196px] flex-col gap-2 rounded-[10px] border border-gray bg-secondary-gray p-2.5"
+											>
+												<span className="h-[10px] w-[58%] animate-pulse rounded bg-cuartenary-gray" />
+												<span className="h-[9px] w-[80%] animate-pulse rounded bg-cuartenary-gray" />
+												<span className="h-28 animate-pulse rounded-lg bg-cuartenary-gray" />
+											</div>
+										))}
+									</div>
+								</div>
+							)}
+
+							{detailState.status === "error" && (
+								<div
+									role="alert"
+									className="flex items-start gap-3 rounded-xl border border-gray bg-terciary-gray p-4"
+								>
+									<CircleAlert
+										className="size-5 shrink-0 text-red"
+										aria-hidden="true"
+									/>
+									<div className="flex flex-col gap-1">
+										<p className="text-base font-semibold text-white">
+											{t("modals.createFromTemplate.detailErrorTitle")}
+										</p>
+										<p className="text-sm text-secondary-white">
+											{t("modals.createFromTemplate.detailErrorBody")}
+										</p>
+										<button
+											type="button"
+											onClick={handleRetryDetail}
+											className="mt-2 self-start rounded-xl border border-gray px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-gray focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 										>
-											<Check className="size-3.5" strokeWidth={3} />
-										</span>
-									)}
-								</button>
-							);
-						})}
+											{t("modals.createFromTemplate.detailRetry")}
+										</button>
+									</div>
+								</div>
+							)}
+
+							{detailState.status === "ready" && (
+								<TemplateDetailPanel detail={detailState.detail} />
+							)}
+						</div>
 					</div>
 				)}
 

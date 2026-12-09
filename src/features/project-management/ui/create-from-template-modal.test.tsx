@@ -1,17 +1,19 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TemplateListItem } from "@fsd/entities/template";
+import type { TemplateDetail, TemplateListItem } from "@fsd/entities/template";
 import { getTranslation } from "@fsd/shared/i18n";
 import { en } from "@fsd/shared/i18n/en";
 import { CreateFromTemplateModal } from "./create-from-template-modal";
 
-const { mockGetTemplates } = vi.hoisted(() => ({
+const { mockGetTemplates, mockGetTemplate } = vi.hoisted(() => ({
 	mockGetTemplates: vi.fn(),
+	mockGetTemplate: vi.fn(),
 }));
 
 vi.mock("@fsd/entities/template", () => ({
 	getTemplates: mockGetTemplates,
+	getTemplate: mockGetTemplate,
 }));
 
 const t = (path: string) => getTranslation(en, path);
@@ -24,7 +26,9 @@ const copy = {
 	namePlaceholder: t("modals.createFromTemplate.namePlaceholder"),
 	loading: t("modals.createFromTemplate.loading"),
 	loadingNote: t("modals.createFromTemplate.loadingNote"),
+	templatesLabel: t("modals.createFromTemplate.templatesLabel"),
 	templatesHint: t("modals.createFromTemplate.templatesHint"),
+	listHint: t("modals.createFromTemplate.listHint"),
 	empty: t("modals.createFromTemplate.empty"),
 	errorTitle: t("modals.createFromTemplate.errorTitle"),
 	errorBody: t("modals.createFromTemplate.errorBody"),
@@ -34,26 +38,57 @@ const copy = {
 	readyNote: t("modals.createFromTemplate.readyNote"),
 	createError: t("modals.createFromTemplate.createError"),
 	nameTooShort: t("modals.addProject.nameTooShort"),
+	detailPlaceholder: t("modals.createFromTemplate.detailPlaceholder"),
+	detailLoading: t("modals.createFromTemplate.detailLoading"),
+	detailErrorTitle: t("modals.createFromTemplate.detailErrorTitle"),
+	detailErrorBody: t("modals.createFromTemplate.detailErrorBody"),
+	detailRetry: t("modals.createFromTemplate.detailRetry"),
+	opensOnCreate: t("modals.createFromTemplate.opensOnCreate"),
+	queriesLabel: t("modals.createFromTemplate.queriesLabel"),
+	fields: t("modals.createFromTemplate.fields"),
+	schemaAlt: t("modals.createFromTemplate.schemaAlt"),
 };
 
-const templateMeta = (versions: number, queries: number) => {
-	const versionsLabel =
-		versions === 1
-			? t("modals.createFromTemplate.meta.oneVersion")
-			: t("modals.createFromTemplate.meta.manyVersions").replace(
-					"{count}",
-					String(versions),
-				);
-	const queriesLabel =
-		queries === 1
-			? t("modals.createFromTemplate.meta.oneQuery")
-			: t("modals.createFromTemplate.meta.manyQueries").replace(
-					"{count}",
-					String(queries),
-				);
+const versionLabel = (count: number) =>
+	count === 1
+		? t("modals.createFromTemplate.meta.oneVersion")
+		: t("modals.createFromTemplate.meta.manyVersions").replace(
+				"{count}",
+				String(count),
+			);
 
-	return `${versionsLabel}${t("modals.createFromTemplate.meta.separator")}${queriesLabel}`;
-};
+const queryLabel = (count: number) =>
+	count === 1
+		? t("modals.createFromTemplate.meta.oneQuery")
+		: t("modals.createFromTemplate.meta.manyQueries").replace(
+				"{count}",
+				String(count),
+			);
+
+const tableLabel = (count: number) =>
+	count === 1
+		? t("modals.createFromTemplate.meta.oneTable")
+		: t("modals.createFromTemplate.meta.manyTables").replace(
+				"{count}",
+				String(count),
+			);
+
+const separator = t("modals.createFromTemplate.meta.separator");
+
+/** Row meta: "2 versions · 6 queries". */
+const templateMeta = (versions: number, queries: number) =>
+	`${versionLabel(versions)}${separator}${queryLabel(queries)}`;
+
+/** Detail meta: "2 versions · 5 tables · 2 queries". */
+const detailMeta = (versions: number, tables: number, queries: number) =>
+	[
+		versionLabel(versions),
+		tableLabel(tables),
+		queryLabel(queries),
+	].join(separator);
+
+const schemaAlt = (versionName: string) =>
+	copy.schemaAlt.replace("{name}", versionName);
 
 const ecommerce: TemplateListItem = {
 	slug: "ecommerce",
@@ -71,12 +106,101 @@ const travelAgency: TemplateListItem = {
 	queries_count: 5,
 };
 
+const ecommerceDetail: TemplateDetail = {
+	slug: "ecommerce",
+	name: "E-commerce simple",
+	description: "Productos, clientes, pedidos y pagos",
+	versions_count: 2,
+	queries_count: 2,
+	tables_count: 5,
+	versions: [
+		{
+			name: "project v1.0",
+			purpose: "Normalized: references between collections",
+			tables: [
+				{ name: "customers", fields_count: 6 },
+				{ name: "orders", fields_count: 5 },
+			],
+			preview: {
+				nodes: [
+					{ id: "customers", x: 0, y: 0, submodel: 0, cols: 2, nested_rows: 1 },
+					{ id: "orders", x: 400, y: 0, submodel: 1, cols: 1, nested_rows: 0 },
+				],
+				edges: [{ source: "customers", target: "orders" }],
+				total_nodes: 2,
+			},
+		},
+		{
+			name: "project v2.0",
+			purpose: "Embedded: orders with nested products",
+			tables: [{ name: "orders", fields_count: 9 }],
+			preview: {
+				nodes: [
+					{ id: "orders", x: 0, y: 0, submodel: 1, cols: 3, nested_rows: 6 },
+				],
+				edges: [],
+				total_nodes: 1,
+			},
+		},
+	],
+	queries: [
+		{
+			// Multi-line on purpose: the picker labels a query with its first line.
+			full_query: "List products by category\nwith their stock",
+			collections: ["products"],
+		},
+		{
+			full_query: "Get a customer's orders",
+			collections: ["customers", "orders"],
+		},
+	],
+};
+
+const travelAgencyDetail: TemplateDetail = {
+	slug: "travel-agency",
+	name: "Agencia de turismo",
+	description: "Paquetes, reservas y clientes",
+	versions_count: 1,
+	queries_count: 1,
+	tables_count: 3,
+	versions: [
+		{
+			name: "trips v1.0",
+			purpose: "Bookings reference packages",
+			tables: [{ name: "bookings", fields_count: 7 }],
+			preview: {
+				nodes: [
+					{ id: "bookings", x: 0, y: 0, submodel: 2, cols: 2, nested_rows: 0 },
+				],
+				edges: [],
+				total_nodes: 1,
+			},
+		},
+	],
+	queries: [
+		{ full_query: "Bookings per package", collections: ["bookings"] },
+	],
+};
+
 type SubmitHandler = (
 	name: string,
 	templateSlug: string,
 ) => Promise<boolean | void>;
 
 type TemplatesResult = { ok: true; data: TemplateListItem[] };
+type DetailResult = { ok: true; data: TemplateDetail } | {
+	ok: false;
+	status: number;
+	detail?: string;
+};
+
+const deferred = <T,>() => {
+	let resolve: (value: T) => void = () => {};
+	const promise = new Promise<T>((res) => {
+		resolve = res;
+	});
+	return { promise, resolve };
+};
 
 function renderModal(onSubmit: SubmitHandler = async () => {}) {
 	const setOpen = vi.fn();
@@ -87,23 +211,40 @@ function renderModal(onSubmit: SubmitHandler = async () => {}) {
 }
 
 async function selectEcommerce(user: ReturnType<typeof userEvent.setup>) {
-	const card = await screen.findByRole("button", { name: /E-commerce simple/ });
-	await user.click(card);
-	return card;
+	const row = await screen.findByRole("button", { name: /E-commerce simple/ });
+	await user.click(row);
+	return row;
+}
+
+/** Opens the picker with the list loaded and the detail resolved on demand. */
+async function renderLoadedPicker(
+	onSubmit: SubmitHandler = async () => {},
+	user = userEvent.setup(),
+) {
+	const rendered = renderModal(onSubmit);
+	await screen.findByRole("button", { name: /E-commerce simple/ });
+	return { ...rendered, user };
 }
 
 beforeEach(() => {
 	mockGetTemplates.mockReset();
+	mockGetTemplate.mockReset();
+	mockGetTemplates.mockResolvedValue({
+		ok: true,
+		data: [ecommerce, travelAgency],
+	});
+	mockGetTemplate.mockImplementation(
+		async (slug: string): Promise<DetailResult> => ({
+			ok: true,
+			data: slug === "travel-agency" ? travelAgencyDetail : ecommerceDetail,
+		}),
+	);
 });
 
 describe("CreateFromTemplateModal", () => {
-	it("shows the loading state and then the template cards with their counts", async () => {
-		let resolveTemplates: (result: TemplatesResult) => void = () => {};
-		mockGetTemplates.mockReturnValueOnce(
-			new Promise<TemplatesResult>((resolve) => {
-				resolveTemplates = resolve;
-			}),
-		);
+	it("shows the loading state and then the template rows with their counts", async () => {
+		const pending = deferred<TemplatesResult>();
+		mockGetTemplates.mockReturnValueOnce(pending.promise);
 
 		renderModal();
 
@@ -118,9 +259,10 @@ describe("CreateFromTemplateModal", () => {
 			screen.getByRole("button", { name: copy.create }),
 		).toBeDisabled();
 		expect(screen.queryByText("E-commerce simple")).not.toBeInTheDocument();
+		expect(mockGetTemplate).not.toHaveBeenCalled();
 
 		await act(async () => {
-			resolveTemplates({ ok: true, data: [ecommerce, travelAgency] });
+			pending.resolve({ ok: true, data: [ecommerce, travelAgency] });
 		});
 
 		expect(
@@ -129,13 +271,17 @@ describe("CreateFromTemplateModal", () => {
 		expect(screen.getByText(templateMeta(2, 6))).toBeInTheDocument();
 		expect(screen.getByText(templateMeta(2, 5))).toBeInTheDocument();
 		expect(screen.queryByText(copy.loading)).not.toBeInTheDocument();
+		expect(screen.getByText(copy.templatesLabel)).toBeInTheDocument();
 		expect(screen.getByText(copy.templatesHint)).toBeInTheDocument();
-		expect(screen.getByText(copy.readyNote)).toBeInTheDocument();
+		expect(screen.getByText(copy.listHint)).toBeInTheDocument();
+		expect(screen.getByText(copy.detailPlaceholder)).toBeInTheDocument();
+		expect(mockGetTemplate).not.toHaveBeenCalled();
 		expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-busy");
 	});
 
-	it("shows the load error, keeps the typed name and reloads templates on retry", async () => {
+	it("shows the list load error, keeps the typed name and reloads templates on retry", async () => {
 		mockGetTemplates
+			.mockReset()
 			.mockResolvedValueOnce({ ok: false, status: 500, detail: "boom" })
 			.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
 		const user = userEvent.setup();
@@ -156,8 +302,9 @@ describe("CreateFromTemplateModal", () => {
 		expect(screen.getByLabelText(copy.nameLabel)).toHaveValue("Mi tienda");
 	});
 
-	it("shows the load error and retries after the template request rejects", async () => {
+	it("shows the list load error and retries after the templates request rejects", async () => {
 		mockGetTemplates
+			.mockReset()
 			.mockRejectedValueOnce(new Error("network down"))
 			.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
 		const user = userEvent.setup();
@@ -175,38 +322,35 @@ describe("CreateFromTemplateModal", () => {
 	});
 
 	it("shows the empty state when the backend has no templates", async () => {
-		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [] });
+		mockGetTemplates.mockReset().mockResolvedValueOnce({ ok: true, data: [] });
 
 		renderModal();
 
 		expect(await screen.findByText(copy.empty)).toBeInTheDocument();
+		expect(screen.queryByText(copy.detailPlaceholder)).not.toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: copy.create }),
 		).toBeDisabled();
 	});
 
 	it("keeps Create disabled until a template is selected and prefills its name", async () => {
-		mockGetTemplates.mockResolvedValueOnce({
-			ok: true,
-			data: [ecommerce, travelAgency],
-		});
 		const user = userEvent.setup();
 		renderModal();
 
-		const ecommerceCard = await screen.findByRole("button", {
+		const ecommerceRow = await screen.findByRole("button", {
 			name: /E-commerce simple/,
 		});
-		const travelCard = screen.getByRole("button", {
+		const travelRow = screen.getByRole("button", {
 			name: /Agencia de turismo/,
 		});
 		expect(
 			screen.getByRole("button", { name: copy.create }),
 		).toBeDisabled();
 
-		await user.click(ecommerceCard);
+		await user.click(ecommerceRow);
 
-		expect(ecommerceCard).toHaveAttribute("aria-pressed", "true");
-		expect(travelCard).toHaveAttribute("aria-pressed", "false");
+		expect(ecommerceRow).toHaveAttribute("aria-pressed", "true");
+		expect(travelRow).toHaveAttribute("aria-pressed", "false");
 		expect(screen.getByLabelText(copy.nameLabel)).toHaveValue(
 			"E-commerce simple",
 		);
@@ -214,20 +358,16 @@ describe("CreateFromTemplateModal", () => {
 			screen.getByRole("button", { name: copy.create }),
 		).toBeEnabled();
 
-		await user.click(travelCard);
+		await user.click(travelRow);
 
-		expect(travelCard).toHaveAttribute("aria-pressed", "true");
-		expect(ecommerceCard).toHaveAttribute("aria-pressed", "false");
+		expect(travelRow).toHaveAttribute("aria-pressed", "true");
+		expect(ecommerceRow).toHaveAttribute("aria-pressed", "false");
 		expect(screen.getByLabelText(copy.nameLabel)).toHaveValue(
 			"Agencia de turismo",
 		);
 	});
 
 	it("keeps a name the user edited when another template is selected", async () => {
-		mockGetTemplates.mockResolvedValueOnce({
-			ok: true,
-			data: [ecommerce, travelAgency],
-		});
 		const user = userEvent.setup();
 		renderModal();
 
@@ -243,11 +383,172 @@ describe("CreateFromTemplateModal", () => {
 		expect(nameInput).toHaveValue("Mi tienda");
 	});
 
-	it("submits the current name and the selected template slug", async () => {
-		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
+	it("loads the selected template detail with both versions, tables and queries", async () => {
+		const pending = deferred<DetailResult>();
+		mockGetTemplate.mockReturnValueOnce(pending.promise);
+		const user = userEvent.setup();
+		renderModal();
+
+		await selectEcommerce(user);
+
+		expect(mockGetTemplate).toHaveBeenCalledWith("ecommerce");
+		expect(screen.getByText(copy.detailLoading)).toBeInTheDocument();
+		expect(screen.queryByText("project v1.0")).not.toBeInTheDocument();
+
+		await act(async () => {
+			pending.resolve({ ok: true, data: ecommerceDetail });
+		});
+
+		const v1 = screen.getByRole("region", { name: "project v1.0" });
+		const v2 = screen.getByRole("region", { name: "project v2.0" });
+
+		expect(screen.queryByText(copy.detailLoading)).not.toBeInTheDocument();
+		expect(
+			screen.getByText("Normalized: references between collections"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Embedded: orders with nested products"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(detailMeta(2, 5, 2)),
+		).toBeInTheDocument();
+
+		const v1Tables = within(v1).getAllByRole("listitem");
+		expect(v1Tables).toHaveLength(2);
+		expect(v1Tables[0]).toHaveTextContent(`customers 6 ${copy.fields}`);
+		expect(v1Tables[1]).toHaveTextContent(`orders 5 ${copy.fields}`);
+		expect(within(v2).getByRole("listitem")).toHaveTextContent(
+			`orders 9 ${copy.fields}`,
+		);
+
+		expect(within(v1).getByText(copy.opensOnCreate)).toBeInTheDocument();
+		expect(
+			within(v2).queryByText(copy.opensOnCreate),
+		).not.toBeInTheDocument();
+
+		expect(
+			screen.getByRole("img", { name: schemaAlt("project v1.0") }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("img", { name: schemaAlt("project v2.0") }),
+		).toBeInTheDocument();
+
+		expect(screen.getByText(copy.queriesLabel)).toBeInTheDocument();
+		// Only the first line of a multi-line query labels it.
+		expect(
+			screen.getByText("List products by category"),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/with their stock/)).not.toBeInTheDocument();
+		expect(screen.getByText("products")).toBeInTheDocument();
+		expect(screen.getByText("Get a customer's orders")).toBeInTheDocument();
+		expect(screen.getByText("customers · orders")).toBeInTheDocument();
+	});
+
+	it("shows the detail error and retries only the detail request", async () => {
+		mockGetTemplate
+			.mockReset()
+			.mockResolvedValueOnce({ ok: false, status: 404, detail: "missing" })
+			.mockResolvedValueOnce({ ok: true, data: ecommerceDetail });
+		const user = userEvent.setup();
+		renderModal();
+
+		await selectEcommerce(user);
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			copy.detailErrorTitle,
+		);
+		expect(screen.getByText(copy.detailErrorBody)).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: copy.create }),
+		).toBeEnabled();
+
+		await user.click(screen.getByRole("button", { name: copy.detailRetry }));
+
+		expect(
+			await screen.findByRole("region", { name: "project v1.0" }),
+		).toBeInTheDocument();
+		expect(screen.queryByText(copy.detailErrorTitle)).not.toBeInTheDocument();
+		expect(mockGetTemplate).toHaveBeenCalledTimes(2);
+		expect(mockGetTemplate).toHaveBeenLastCalledWith("ecommerce");
+		expect(mockGetTemplates).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows the detail error when the detail request rejects", async () => {
+		mockGetTemplate
+			.mockReset()
+			.mockRejectedValueOnce(new Error("network down"));
+		const user = userEvent.setup();
+		renderModal();
+
+		await selectEcommerce(user);
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			copy.detailErrorTitle,
+		);
+		expect(
+			screen.getByRole("button", { name: copy.detailRetry }),
+		).toBeInTheDocument();
+	});
+
+	// Decision: picking A then B quickly must never leave A's detail on screen.
+	it("ignores a stale detail response when another template is selected meanwhile", async () => {
+		const pendingEcommerce = deferred<DetailResult>();
+		const pendingTravel = deferred<DetailResult>();
+		mockGetTemplate
+			.mockReset()
+			.mockReturnValueOnce(pendingEcommerce.promise)
+			.mockReturnValueOnce(pendingTravel.promise);
+		const user = userEvent.setup();
+		renderModal();
+
+		await selectEcommerce(user);
+		await user.click(
+			screen.getByRole("button", { name: /Agencia de turismo/ }),
+		);
+
+		await act(async () => {
+			pendingEcommerce.resolve({ ok: true, data: ecommerceDetail });
+		});
+		expect(screen.queryByText("project v1.0")).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("Normalized: references between collections"),
+		).not.toBeInTheDocument();
+
+		await act(async () => {
+			pendingTravel.resolve({ ok: true, data: travelAgencyDetail });
+		});
+		expect(
+			screen.getByRole("region", { name: "trips v1.0" }),
+		).toBeInTheDocument();
+		expect(screen.queryByText("project v1.0")).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("Normalized: references between collections"),
+		).not.toBeInTheDocument();
+	});
+
+	// Decision: creating needs only the slug the list already validated, so the
+	// modal does not make the user wait for the (heavier) detail request.
+	it("keeps Create available while the detail is still loading", async () => {
+		const pending = deferred<DetailResult>();
+		mockGetTemplate.mockReset().mockReturnValueOnce(pending.promise);
 		const onSubmit = vi.fn<SubmitHandler>(async () => {});
 		const user = userEvent.setup();
 		const { setOpen } = renderModal(onSubmit);
+
+		await selectEcommerce(user);
+		expect(screen.getByText(copy.detailLoading)).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: copy.create }));
+
+		await waitFor(() => {
+			expect(onSubmit).toHaveBeenCalledWith("E-commerce simple", "ecommerce");
+		});
+		expect(setOpen).toHaveBeenCalledWith(false);
+	});
+
+	it("submits the current name and the selected template slug", async () => {
+		const onSubmit = vi.fn<SubmitHandler>(async () => {});
+		const { user, setOpen } = await renderLoadedPicker(onSubmit);
 
 		await selectEcommerce(user);
 		const nameInput = screen.getByLabelText(copy.nameLabel);
@@ -262,10 +563,8 @@ describe("CreateFromTemplateModal", () => {
 	});
 
 	it("shows the name validation error and does not submit a short name", async () => {
-		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
 		const onSubmit = vi.fn<SubmitHandler>(async () => {});
-		const user = userEvent.setup();
-		renderModal(onSubmit);
+		const { user } = await renderLoadedPicker(onSubmit);
 
 		await selectEcommerce(user);
 		const nameInput = screen.getByLabelText(copy.nameLabel);
@@ -279,7 +578,6 @@ describe("CreateFromTemplateModal", () => {
 	});
 
 	it("disables both actions and shows the creating state while submitting", async () => {
-		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
 		let resolveSubmit: (result: boolean | void) => void = () => {};
 		const onSubmit = vi.fn(
 			() =>
@@ -287,8 +585,7 @@ describe("CreateFromTemplateModal", () => {
 					resolveSubmit = resolve;
 				}),
 		);
-		const user = userEvent.setup();
-		renderModal(onSubmit);
+		const { user } = await renderLoadedPicker(onSubmit);
 
 		await selectEcommerce(user);
 		await user.click(screen.getByRole("button", { name: copy.create }));
@@ -299,7 +596,7 @@ describe("CreateFromTemplateModal", () => {
 			).toBeDisabled();
 		});
 		expect(screen.getByRole("button", { name: copy.cancel })).toBeDisabled();
-		expect(screen.getByRole("status")).toHaveTextContent(copy.creating);
+		expect(screen.getAllByRole("status")[0]).toHaveTextContent(copy.creating);
 		expect(screen.getByText(copy.creatingNote)).toBeInTheDocument();
 
 		await act(async () => {
@@ -308,10 +605,8 @@ describe("CreateFromTemplateModal", () => {
 	});
 
 	it("stays open and reports the failure when creation fails", async () => {
-		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
 		const onSubmit = vi.fn<SubmitHandler>(async () => false);
-		const user = userEvent.setup();
-		const { setOpen } = renderModal(onSubmit);
+		const { user, setOpen } = await renderLoadedPicker(onSubmit);
 
 		await selectEcommerce(user);
 		await user.click(screen.getByRole("button", { name: copy.create }));
@@ -327,12 +622,10 @@ describe("CreateFromTemplateModal", () => {
 	});
 
 	it("stays open and reports the failure when the create request rejects", async () => {
-		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
 		const onSubmit = vi.fn<SubmitHandler>(async () => {
 			throw new Error("network down");
 		});
-		const user = userEvent.setup();
-		const { setOpen } = renderModal(onSubmit);
+		const { user, setOpen } = await renderLoadedPicker(onSubmit);
 
 		await selectEcommerce(user);
 		await user.click(screen.getByRole("button", { name: copy.create }));
@@ -348,13 +641,11 @@ describe("CreateFromTemplateModal", () => {
 	});
 
 	it("allows resubmitting the same selection after a failure and clears the alert on success", async () => {
-		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
 		const onSubmit = vi
 			.fn<SubmitHandler>()
 			.mockResolvedValueOnce(false)
 			.mockResolvedValueOnce(undefined);
-		const user = userEvent.setup();
-		const { setOpen } = renderModal(onSubmit);
+		const { user, setOpen } = await renderLoadedPicker(onSubmit);
 
 		await selectEcommerce(user);
 		await user.click(screen.getByRole("button", { name: copy.create }));
@@ -378,13 +669,8 @@ describe("CreateFromTemplateModal", () => {
 	});
 
 	it("clears the create failure when another template is selected", async () => {
-		mockGetTemplates.mockResolvedValueOnce({
-			ok: true,
-			data: [ecommerce, travelAgency],
-		});
 		const onSubmit = vi.fn<SubmitHandler>(async () => false);
-		const user = userEvent.setup();
-		renderModal(onSubmit);
+		const { user } = await renderLoadedPicker(onSubmit);
 
 		await selectEcommerce(user);
 		await user.click(screen.getByRole("button", { name: copy.create }));
