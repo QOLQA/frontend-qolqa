@@ -14,6 +14,7 @@ const {
 	mockApiPost,
 	mockApiPatch,
 	mockApiDelete,
+	mockStartTour,
 } = vi.hoisted(() => ({
 	mockCreateSolution: vi.fn(),
 	mockCreatePracticeSolution: vi.fn(),
@@ -26,6 +27,7 @@ const {
 	mockApiPost: vi.fn(),
 	mockApiPatch: vi.fn(),
 	mockApiDelete: vi.fn(),
+	mockStartTour: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -120,6 +122,40 @@ vi.mock("@fsd/features/project-management", () => ({
 }));
 
 vi.mock("@fsd/features/onboarding-tour", () => ({
+	useTourStore: { getState: () => ({ start: mockStartTour }) },
+	FirstVisitWelcome: ({
+		onCreateExampleProject,
+		onCreateBlankProject,
+		onBrowseTemplates,
+	}: {
+		onCreateExampleProject: (
+			name: string,
+			slug: string,
+		) => Promise<string | null>;
+		onCreateBlankProject: () => void;
+		onBrowseTemplates: () => void;
+	}) => (
+		<div>
+			<button
+				type="button"
+				onClick={() => {
+					void onCreateExampleProject("E-commerce simple", "ecommerce").then(
+						(id) => {
+							exampleProjectId = id;
+						},
+					);
+				}}
+			>
+				explore-example
+			</button>
+			<button type="button" onClick={onCreateBlankProject}>
+				welcome-blank
+			</button>
+			<button type="button" onClick={onBrowseTemplates}>
+				welcome-templates
+			</button>
+		</div>
+	),
 	TourBanner: ({
 		onCreatePracticeProject,
 	}: {
@@ -139,6 +175,7 @@ vi.mock("@fsd/features/onboarding-tour", () => ({
 }));
 
 let practiceProjectId: string | null | undefined;
+let exampleProjectId: string | null | undefined;
 
 import { ProjectsPage } from "./ProjectsPage";
 
@@ -155,6 +192,7 @@ describe("ProjectsPage", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		practiceProjectId = undefined;
+		exampleProjectId = undefined;
 	});
 
 	it("creates a project through the server action and opens it", async () => {
@@ -346,5 +384,124 @@ describe("ProjectsPage", () => {
 		await waitFor(() => {
 			expect(practiceProjectId).toBeNull();
 		});
+	});
+});
+
+describe("ProjectsPage first visit", () => {
+	const renderEmptyPage = () => render(<ProjectsPage initialSolutions={[]} />);
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		exampleProjectId = undefined;
+	});
+
+	it("shows the welcome instead of the tutorial banner when there are no projects", () => {
+		renderEmptyPage();
+
+		expect(
+			screen.getByRole("button", { name: "explore-example" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "start-practice" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("keeps the tutorial banner once there are projects", () => {
+		renderPage();
+
+		expect(
+			screen.getByRole("button", { name: "start-practice" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "explore-example" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("creates the example project from its template and returns its id", async () => {
+		mockCreateSolution.mockResolvedValueOnce({
+			ok: true,
+			data: { _id: "sol-example" },
+		});
+		const user = userEvent.setup();
+		renderEmptyPage();
+
+		await user.click(screen.getByRole("button", { name: "explore-example" }));
+
+		await waitFor(() => {
+			expect(exampleProjectId).toBe("sol-example");
+		});
+		expect(mockCreateSolution).toHaveBeenCalledWith(
+			"E-commerce simple",
+			"ecommerce",
+		);
+	});
+
+	it("returns null for the example project when creation fails", async () => {
+		mockCreateSolution.mockResolvedValueOnce({
+			ok: false,
+			status: 500,
+			detail: "boom",
+		});
+		const user = userEvent.setup();
+		renderEmptyPage();
+
+		await user.click(screen.getByRole("button", { name: "explore-example" }));
+
+		await waitFor(() => {
+			expect(exampleProjectId).toBeNull();
+		});
+	});
+
+	it("starts the short walkthrough for a first project created from the picker", async () => {
+		mockCreateSolution.mockResolvedValueOnce({
+			ok: true,
+			data: { _id: "sol-template" },
+		});
+		const user = userEvent.setup();
+		renderEmptyPage();
+
+		await user.click(screen.getByRole("button", { name: "welcome-templates" }));
+		await user.click(
+			screen.getByRole("button", { name: "submit-create-from-template" }),
+		);
+
+		await waitFor(() => {
+			expect(mockPush).toHaveBeenCalledWith("/projects/sol-template/modeling");
+		});
+		expect(mockStartTour).toHaveBeenCalledWith("sol-template", "example");
+	});
+
+	it("does not start a walkthrough for later projects created from the picker", async () => {
+		mockCreateSolution.mockResolvedValueOnce({
+			ok: true,
+			data: { _id: "sol-template" },
+		});
+		const user = userEvent.setup();
+		renderPage();
+
+		await user.click(
+			screen.getByRole("button", {
+				name: /projects\.createWithTemplateButton/,
+			}),
+		);
+		await user.click(
+			screen.getByRole("button", { name: "submit-create-from-template" }),
+		);
+
+		await waitFor(() => {
+			expect(mockPush).toHaveBeenCalledWith("/projects/sol-template/modeling");
+		});
+		expect(mockStartTour).not.toHaveBeenCalled();
+	});
+
+	it("opens the blank project modal from the welcome", async () => {
+		const user = userEvent.setup();
+		renderEmptyPage();
+
+		await user.click(screen.getByRole("button", { name: "welcome-blank" }));
+
+		expect(
+			screen.getByRole("button", { name: "submit-add" }),
+		).toBeInTheDocument();
 	});
 });

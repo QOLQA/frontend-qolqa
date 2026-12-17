@@ -15,7 +15,11 @@ import {
   useProjectsStore,
 } from "@fsd/features/project-management";
 import { SolutionCard, type SolutionListItem } from "@fsd/entities/solution";
-import { TourBanner } from "@fsd/features/onboarding-tour";
+import {
+  FirstVisitWelcome,
+  TourBanner,
+  useTourStore,
+} from "@fsd/features/onboarding-tour";
 import {
   createPracticeSolution,
   createSolution,
@@ -52,6 +56,8 @@ export function ProjectsPage({
     router.push(`/projects/${result.data._id}/modeling`);
   };
 
+  const isFirstVisit = initialSolutions.length === 0;
+
   const handleCreateSolutionFromTemplate = async (
     name: string,
     templateSlug: string,
@@ -60,7 +66,20 @@ export function ProjectsPage({
     if (!result.ok) return false;
 
     setIsCreateFromTemplateModalOpen(false);
+    // A first project made from a template gets the short walkthrough, the
+    // same one the recommended example opens with.
+    if (isFirstVisit) {
+      useTourStore.getState().start(result.data._id, "example");
+    }
     router.push(`/projects/${result.data._id}/modeling`);
+  };
+
+  const handleCreateExampleProject = async (
+    name: string,
+    templateSlug: string,
+  ) => {
+    const result = await createSolution(name, templateSlug);
+    return result.ok ? result.data._id : null;
   };
 
   const handleCreatePracticeProject = async (name: string) => {
@@ -159,11 +178,21 @@ export function ProjectsPage({
           </h1>
           <hr className="mt-[33px] mb-20 border-gray" />
 
-          <TourBanner
-            hasProjects={initialSolutions.length > 0}
-            onCreatePracticeProject={handleCreatePracticeProject}
-            onOpenProject={handleOpenSolution}
-          />
+          {isFirstVisit ? (
+            <FirstVisitWelcome
+              onCreateExampleProject={handleCreateExampleProject}
+              onCreatePracticeProject={handleCreatePracticeProject}
+              onOpenProject={handleOpenSolution}
+              onCreateBlankProject={() => setIsAddProjectModalOpen(true)}
+              onBrowseTemplates={() => setIsCreateFromTemplateModalOpen(true)}
+            />
+          ) : (
+            <TourBanner
+              hasProjects
+              onCreatePracticeProject={handleCreatePracticeProject}
+              onOpenProject={handleOpenSolution}
+            />
+          )}
 
           {isPending && (
             <div className="text-center text-white mb-4">
