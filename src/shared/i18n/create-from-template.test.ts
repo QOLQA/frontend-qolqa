@@ -10,26 +10,25 @@ const CREATE_FROM_TEMPLATE_KEYS = [
 	"modals.createFromTemplate.nameLabel",
 	"modals.createFromTemplate.namePlaceholder",
 	"modals.createFromTemplate.templatesLabel",
-	"modals.createFromTemplate.templatesHint",
-	"modals.createFromTemplate.listHint",
+	"modals.createFromTemplate.subtitle",
+	"modals.createFromTemplate.recommended",
+	"modals.createFromTemplate.compares",
+	"modals.createFromTemplate.versus",
+	"modals.createFromTemplate.showDetail",
+	"modals.createFromTemplate.hideDetail",
 	"modals.createFromTemplate.loading",
-	"modals.createFromTemplate.loadingNote",
 	"modals.createFromTemplate.empty",
 	"modals.createFromTemplate.errorTitle",
 	"modals.createFromTemplate.errorBody",
 	"modals.createFromTemplate.retry",
-	"modals.createFromTemplate.detailPlaceholder",
 	"modals.createFromTemplate.detailLoading",
 	"modals.createFromTemplate.detailErrorTitle",
-	"modals.createFromTemplate.detailErrorBody",
 	"modals.createFromTemplate.detailRetry",
 	"modals.createFromTemplate.opensOnCreate",
 	"modals.createFromTemplate.queriesLabel",
 	"modals.createFromTemplate.fields",
 	"modals.createFromTemplate.schemaAlt",
 	"modals.createFromTemplate.creating",
-	"modals.createFromTemplate.creatingNote",
-	"modals.createFromTemplate.readyNote",
 	"modals.createFromTemplate.createError",
 	"modals.createFromTemplate.meta.oneVersion",
 	"modals.createFromTemplate.meta.manyVersions",
@@ -39,6 +38,48 @@ const CREATE_FROM_TEMPLATE_KEYS = [
 	"modals.createFromTemplate.meta.manyQueries",
 	"modals.createFromTemplate.meta.separator",
 ] as const;
+
+/** The first-visit welcome and the short walkthrough over a template project. */
+const ONBOARDING_KEYS = [
+	...[
+		"title",
+		"subtitle",
+		"exampleBadge",
+		"exampleTitle",
+		"exampleBody",
+		"learnSchema",
+		"learnCompare",
+		"learnWhy",
+		"exampleTime",
+		"exampleCta",
+		"exampleCreating",
+		"blankBadge",
+		"blankTitle",
+		"blankBody",
+		"blankCta",
+		"moreTemplates",
+		"fullTutorial",
+		"createError",
+	].map((key) => `tour.firstVisit.${key}`),
+	...["schema", "versions", "queries", "tryIt"].map(
+		(key) => `tour.chapters.${key}`,
+	),
+	...[
+		"exampleKeepExploring",
+		"exampleOwnProject",
+		"exampleLearnFromScratch",
+		"continueExample",
+	].map(
+		(key) => `tour.ui.${key}`,
+	),
+];
+
+describe("onboarding translations", () => {
+	it.each(ONBOARDING_KEYS)("provides English and Spanish copy for %s", (key) => {
+		expect(getTranslation(en, key)).not.toBe(key);
+		expect(getTranslation(es, key)).not.toBe(key);
+	});
+});
 
 describe("create-from-template translations", () => {
 	it.each(CREATE_FROM_TEMPLATE_KEYS)(

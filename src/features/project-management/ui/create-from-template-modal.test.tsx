@@ -11,9 +11,11 @@ const { mockGetTemplates, mockGetTemplate } = vi.hoisted(() => ({
 	mockGetTemplate: vi.fn(),
 }));
 
-vi.mock("@fsd/entities/template", () => ({
+vi.mock("@fsd/entities/template", async () => ({
 	getTemplates: mockGetTemplates,
 	getTemplate: mockGetTemplate,
+	versionShortLabel: (await import("@fsd/entities/template/model/version-label"))
+		.versionShortLabel,
 }));
 
 const t = (path: string) => getTranslation(en, path);
@@ -21,28 +23,26 @@ const t = (path: string) => getTranslation(en, path);
 /** Expected copy comes from the dictionary, never from a raw English literal. */
 const copy = {
 	title: t("modals.createFromTemplate.title"),
+	subtitle: t("modals.createFromTemplate.subtitle"),
+	recommended: t("modals.createFromTemplate.recommended"),
+	compares: t("modals.createFromTemplate.compares"),
+	showDetail: t("modals.createFromTemplate.showDetail"),
+	hideDetail: t("modals.createFromTemplate.hideDetail"),
 	create: t("common.create"),
 	cancel: t("common.cancel"),
 	nameLabel: t("modals.createFromTemplate.nameLabel"),
 	namePlaceholder: t("modals.createFromTemplate.namePlaceholder"),
 	loading: t("modals.createFromTemplate.loading"),
-	loadingNote: t("modals.createFromTemplate.loadingNote"),
 	templatesLabel: t("modals.createFromTemplate.templatesLabel"),
-	templatesHint: t("modals.createFromTemplate.templatesHint"),
-	listHint: t("modals.createFromTemplate.listHint"),
 	empty: t("modals.createFromTemplate.empty"),
 	errorTitle: t("modals.createFromTemplate.errorTitle"),
 	errorBody: t("modals.createFromTemplate.errorBody"),
 	retry: t("modals.createFromTemplate.retry"),
 	creating: t("modals.createFromTemplate.creating"),
-	creatingNote: t("modals.createFromTemplate.creatingNote"),
-	readyNote: t("modals.createFromTemplate.readyNote"),
 	createError: t("modals.createFromTemplate.createError"),
 	nameTooShort: t("modals.addProject.nameTooShort"),
-	detailPlaceholder: t("modals.createFromTemplate.detailPlaceholder"),
 	detailLoading: t("modals.createFromTemplate.detailLoading"),
 	detailErrorTitle: t("modals.createFromTemplate.detailErrorTitle"),
-	detailErrorBody: t("modals.createFromTemplate.detailErrorBody"),
 	detailRetry: t("modals.createFromTemplate.detailRetry"),
 	opensOnCreate: t("modals.createFromTemplate.opensOnCreate"),
 	queriesLabel: t("modals.createFromTemplate.queriesLabel"),
@@ -217,6 +217,11 @@ async function selectEcommerce(user: ReturnType<typeof userEvent.setup>) {
 	return row;
 }
 
+/** Opens the selected template's schemas and queries (collapsed by default). */
+async function openDetail(user: ReturnType<typeof userEvent.setup>) {
+	await user.click(await screen.findByRole("button", { name: copy.showDetail }));
+}
+
 /** Opens the picker with the list loaded and the detail resolved on demand. */
 async function renderLoadedPicker(
 	onSubmit: SubmitHandler = async () => {},
@@ -266,7 +271,6 @@ describe("CreateFromTemplateModal", () => {
 			"placeholder",
 			copy.namePlaceholder,
 		);
-		expect(screen.getByText(copy.loadingNote)).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: copy.create }),
 		).toBeDisabled();
@@ -283,11 +287,8 @@ describe("CreateFromTemplateModal", () => {
 		expect(screen.getByText(templateMeta(2, 6))).toBeInTheDocument();
 		expect(screen.getByText(templateMeta(2, 5))).toBeInTheDocument();
 		expect(screen.queryByText(copy.loading)).not.toBeInTheDocument();
+		expect(screen.getByText(copy.subtitle)).toBeInTheDocument();
 		expect(screen.getByText(copy.templatesLabel)).toBeInTheDocument();
-		expect(screen.getByText(copy.templatesHint)).toBeInTheDocument();
-		expect(screen.getByText(copy.listHint)).toBeInTheDocument();
-		expect(screen.getByText(copy.detailPlaceholder)).toBeInTheDocument();
-		expect(mockGetTemplate).not.toHaveBeenCalled();
 		expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-busy");
 	});
 
@@ -339,13 +340,12 @@ describe("CreateFromTemplateModal", () => {
 		renderModal();
 
 		expect(await screen.findByText(copy.empty)).toBeInTheDocument();
-		expect(screen.queryByText(copy.detailPlaceholder)).not.toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: copy.create }),
 		).toBeDisabled();
 	});
 
-	it("keeps Create disabled until a template is selected and prefills its name", async () => {
+	it("selects the recommended first template, marks it and prefills its name", async () => {
 		const user = userEvent.setup();
 		renderModal();
 
@@ -355,12 +355,12 @@ describe("CreateFromTemplateModal", () => {
 		const travelRow = screen.getByRole("button", {
 			name: /Agencia de turismo/,
 		});
-		expect(
-			screen.getByRole("button", { name: copy.create }),
-		).toBeDisabled();
 
-		await user.click(ecommerceRow);
-
+		expect(within(ecommerceRow).getByText(copy.recommended)).toBeInTheDocument();
+		expect(within(travelRow).queryByText(copy.recommended)).not.toBeInTheDocument();
+		await waitFor(() => {
+			expect(mockGetTemplate).toHaveBeenCalledWith("ecommerce");
+		});
 		expect(ecommerceRow).toHaveAttribute("aria-pressed", "true");
 		expect(travelRow).toHaveAttribute("aria-pressed", "false");
 		expect(screen.getByLabelText(copy.nameLabel)).toHaveValue(
@@ -411,6 +411,13 @@ describe("CreateFromTemplateModal", () => {
 			pending.resolve({ ok: true, data: ecommerceDetail });
 		});
 
+		// The compare line names both designs by their purpose prefix.
+		expect(screen.getByText(copy.compares)).toBeInTheDocument();
+		expect(screen.getByText("Normalized")).toBeInTheDocument();
+		expect(screen.getByText("Embedded")).toBeInTheDocument();
+
+		await openDetail(user);
+
 		const v1 = screen.getByRole("region", { name: "project v1.0" });
 		const v2 = screen.getByRole("region", { name: "project v2.0" });
 
@@ -456,6 +463,51 @@ describe("CreateFromTemplateModal", () => {
 		expect(screen.getByText("customers · orders")).toBeInTheDocument();
 	});
 
+	it("keeps the schemas and queries hidden until the user asks for them", async () => {
+		const user = userEvent.setup();
+		renderModal();
+
+		const toggle = await screen.findByRole("button", { name: copy.showDetail });
+		expect(toggle).toHaveAttribute("aria-expanded", "false");
+		expect(
+			screen.queryByRole("region", { name: "project v1.0" }),
+		).not.toBeInTheDocument();
+		expect(screen.queryByText(copy.queriesLabel)).not.toBeInTheDocument();
+
+		await user.click(toggle);
+
+		expect(
+			screen.getByRole("region", { name: "project v1.0" }),
+		).toBeInTheDocument();
+		const hide = screen.getByRole("button", { name: copy.hideDetail });
+		expect(hide).toHaveAttribute("aria-expanded", "true");
+
+		await user.click(hide);
+
+		expect(
+			screen.queryByRole("region", { name: "project v1.0" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("collapses the detail again when another template is selected", async () => {
+		const user = userEvent.setup();
+		renderModal();
+
+		await openDetail(user);
+		await screen.findByRole("region", { name: "project v1.0" });
+
+		await user.click(
+			screen.getByRole("button", { name: /Agencia de turismo/ }),
+		);
+
+		expect(
+			await screen.findByRole("button", { name: copy.showDetail }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("region", { name: "trips v1.0" }),
+		).not.toBeInTheDocument();
+	});
+
 	it("shows the detail error and retries only the detail request", async () => {
 		mockGetTemplate
 			.mockReset()
@@ -464,17 +516,15 @@ describe("CreateFromTemplateModal", () => {
 		const user = userEvent.setup();
 		renderModal();
 
-		await selectEcommerce(user);
-
 		expect(await screen.findByRole("alert")).toHaveTextContent(
 			copy.detailErrorTitle,
 		);
-		expect(screen.getByText(copy.detailErrorBody)).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: copy.create }),
 		).toBeEnabled();
 
 		await user.click(screen.getByRole("button", { name: copy.detailRetry }));
+		await openDetail(user);
 
 		expect(
 			await screen.findByRole("region", { name: "project v1.0" }),
@@ -483,6 +533,23 @@ describe("CreateFromTemplateModal", () => {
 		expect(mockGetTemplate).toHaveBeenCalledTimes(2);
 		expect(mockGetTemplate).toHaveBeenLastCalledWith("ecommerce");
 		expect(mockGetTemplates).toHaveBeenCalledTimes(1);
+	});
+
+	it("retries the detail when the user selects the same template after an error", async () => {
+		mockGetTemplate
+			.mockReset()
+			.mockResolvedValueOnce({ ok: false, status: 500, detail: "boom" })
+			.mockResolvedValueOnce({ ok: true, data: ecommerceDetail });
+		const user = userEvent.setup();
+		renderModal();
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			copy.detailErrorTitle,
+		);
+		await user.click(screen.getByRole("button", { name: /E-commerce simple/ }));
+
+		expect(await screen.findByText("Normalized")).toBeInTheDocument();
+		expect(mockGetTemplate).toHaveBeenCalledTimes(2);
 	});
 
 	it("shows the detail error when the detail request rejects", async () => {
@@ -521,14 +588,13 @@ describe("CreateFromTemplateModal", () => {
 		await act(async () => {
 			pendingEcommerce.resolve({ ok: true, data: ecommerceDetail });
 		});
-		expect(screen.queryByText("project v1.0")).not.toBeInTheDocument();
-		expect(
-			screen.queryByText("Normalized: references between collections"),
-		).not.toBeInTheDocument();
+		expect(screen.queryByText("Normalized")).not.toBeInTheDocument();
+		expect(screen.queryByText(copy.showDetail)).not.toBeInTheDocument();
 
 		await act(async () => {
 			pendingTravel.resolve({ ok: true, data: travelAgencyDetail });
 		});
+		await openDetail(user);
 		expect(
 			screen.getByRole("region", { name: "trips v1.0" }),
 		).toBeInTheDocument();
@@ -608,8 +674,7 @@ describe("CreateFromTemplateModal", () => {
 			).toBeDisabled();
 		});
 		expect(screen.getByRole("button", { name: copy.cancel })).toBeDisabled();
-		expect(screen.getAllByRole("status")[0]).toHaveTextContent(copy.creating);
-		expect(screen.getByText(copy.creatingNote)).toBeInTheDocument();
+		expect(screen.getByText(copy.creating)).toBeInTheDocument();
 
 		await act(async () => {
 			resolveSubmit(undefined);
@@ -701,23 +766,17 @@ describe("CreateFromTemplateModal", () => {
 			}
 		});
 
-		it("keeps the template list and the template detail in labelled scroll regions", async () => {
+		it("keeps the list in one labelled scroll region and opens the detail inside it", async () => {
 			const { user } = await renderLoadedPicker();
 
-			await selectEcommerce(user);
-			await screen.findByRole("region", { name: "project v1.0" });
+			await openDetail(user);
+			const v1 = await screen.findByRole("region", { name: "project v1.0" });
 
 			const list = screen.getByRole("group", { name: copy.templatesLabel });
-			const detail = screen.getByRole("group", { name: "E-commerce simple" });
-
 			expect(list).toHaveClass("overflow-y-auto");
-			expect(detail).toHaveClass("overflow-y-auto");
-
 			// The list already holds focusable rows, so it adds no tab stop of its own.
 			expect(list).not.toHaveAttribute("tabindex");
-			// The detail holds no focusable content, so it is focusable for keyboard scrolling.
-			expect(detail).toHaveAttribute("tabindex", "0");
-
+			expect(list.contains(v1)).toBe(true);
 			expect(
 				within(list).getByRole("button", { name: /E-commerce simple/ }),
 			).toHaveAttribute("aria-pressed", "true");

@@ -13,4 +13,5 @@ export {
 	invalidTemplateSlugFailure,
 	isTemplateSlug,
 } from "./model/slug";
+export { versionShortLabel } from "./model/version-label";
 export { getTemplate, getTemplates } from "./api/template-actions";
