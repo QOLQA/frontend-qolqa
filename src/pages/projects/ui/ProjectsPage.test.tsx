@@ -125,14 +125,14 @@ vi.mock("@fsd/features/onboarding-tour", () => ({
 	useTourStore: { getState: () => ({ start: mockStartTour }) },
 	FirstVisitWelcome: ({
 		onCreateExampleProject,
-		onCreateBlankProject,
+		onCreatePracticeProject,
 		onBrowseTemplates,
 	}: {
 		onCreateExampleProject: (
 			name: string,
 			slug: string,
 		) => Promise<string | null>;
-		onCreateBlankProject: () => void;
+		onCreatePracticeProject: (name: string) => Promise<string | null>;
 		onBrowseTemplates: () => void;
 	}) => (
 		<div>
@@ -148,8 +148,15 @@ vi.mock("@fsd/features/onboarding-tour", () => ({
 			>
 				explore-example
 			</button>
-			<button type="button" onClick={onCreateBlankProject}>
-				welcome-blank
+			<button
+				type="button"
+				onClick={() => {
+					void onCreatePracticeProject("Practice").then((id) => {
+						practiceProjectId = id;
+					});
+				}}
+			>
+				welcome-tutorial
 			</button>
 			<button type="button" onClick={onBrowseTemplates}>
 				welcome-templates
@@ -503,14 +510,19 @@ describe("ProjectsPage first visit", () => {
 		expect(mockStartTour).not.toHaveBeenCalled();
 	});
 
-	it("opens the blank project modal from the welcome", async () => {
+	it("creates the practice project of the full tutorial from the welcome", async () => {
+		mockCreatePracticeSolution.mockResolvedValueOnce({
+			ok: true,
+			data: "sol-practice",
+		});
 		const user = userEvent.setup();
 		renderEmptyPage();
 
-		await user.click(screen.getByRole("button", { name: "welcome-blank" }));
+		await user.click(screen.getByRole("button", { name: "welcome-tutorial" }));
 
-		expect(
-			screen.getByRole("button", { name: "submit-add" }),
-		).toBeInTheDocument();
+		await waitFor(() => {
+			expect(practiceProjectId).toBe("sol-practice");
+		});
+		expect(mockCreatePracticeSolution).toHaveBeenCalledWith("Practice");
 	});
 });

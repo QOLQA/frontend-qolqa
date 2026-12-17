@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CircleAlert, Compass, Plus } from "lucide-react";
+import { ArrowRight, CircleAlert, Compass } from "lucide-react";
 import { getTemplates, type TemplateListItem } from "@fsd/entities/template";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import { cn } from "@fsd/shared/lib/classnames";
 import { Button } from "@fsd/shared/ui/button";
 import { useTourStore } from "../model/tour-store";
+import type { TourTrack } from "../model/types";
 
 const LEARNING_POINTS = ["learnSchema", "learnCompare", "learnWhy"] as const;
 
@@ -34,26 +35,27 @@ type FirstVisitWelcomeProps = {
 	/** Creates the empty practice project of the full tutorial and returns its id. */
 	onCreatePracticeProject: (name: string) => Promise<string | null>;
 	onOpenProject: (projectId: string) => void;
-	onCreateBlankProject: () => void;
 	onBrowseTemplates: () => void;
 };
 
 /**
- * Empty state of the projects page: a single question instead of every option
+ * Empty state of the projects page: two ways to learn instead of every option
  * at once. The recommended example (the first template of the catalogue) opens
- * with the short walkthrough; a blank project and the full tutorial stay one
- * click away. When the templates cannot be loaded, only the blank path shows.
+ * with the short walkthrough; the full tutorial builds a practice project from
+ * scratch. Other templates stay one click away, and a blank project is in the
+ * page header. When the templates cannot be loaded, only the tutorial shows.
  */
 export function FirstVisitWelcome({
 	onCreateExampleProject,
 	onCreatePracticeProject,
 	onOpenProject,
-	onCreateBlankProject,
 	onBrowseTemplates,
 }: FirstVisitWelcomeProps) {
 	const { t } = useTranslation();
 	const [example, setExample] = useState<ExampleState>({ status: "loading" });
-	const [isCreating, setIsCreating] = useState(false);
+	/** The tour whose project is being created, so only its button says so. */
+	const [creating, setCreating] = useState<TourTrack | null>(null);
+	const isCreating = creating !== null;
 	const [hasCreateFailed, setHasCreateFailed] = useState(false);
 
 	useEffect(() => {
@@ -78,9 +80,9 @@ export function FirstVisitWelcome({
 
 	const startTour = async (
 		create: () => Promise<string | null>,
-		track: "full" | "example",
+		track: TourTrack,
 	) => {
-		setIsCreating(true);
+		setCreating(track);
 		setHasCreateFailed(false);
 		let projectId: string | null = null;
 		try {
@@ -88,7 +90,7 @@ export function FirstVisitWelcome({
 		} catch {
 			projectId = null;
 		}
-		setIsCreating(false);
+		setCreating(null);
 		if (!projectId) {
 			setHasCreateFailed(true);
 			return;
@@ -177,7 +179,7 @@ export function FirstVisitWelcome({
 								disabled={example.status !== "ready" || isCreating}
 								className="cursor-pointer"
 							>
-								{isCreating
+								{creating === "example"
 									? t("tour.firstVisit.exampleCreating")
 									: t("tour.firstVisit.exampleCta")}
 								<ArrowRight className="size-4" />
@@ -188,27 +190,34 @@ export function FirstVisitWelcome({
 
 				<article className="flex flex-col gap-4 rounded-2xl border border-gray bg-terciary-gray p-6 dark:border-transparent dark:bg-cuartenary-gray">
 					<span className="self-start rounded-md bg-secondary-gray px-2 py-0.5 text-h7 font-semibold uppercase tracking-wider text-secondary-white dark:bg-terciary-gray">
-						{t("tour.firstVisit.blankBadge")}
+						{t("tour.firstVisit.tutorialBadge")}
 					</span>
 					<div>
 						<h3 className="text-h4 font-semibold">
-							{t("tour.firstVisit.blankTitle")}
+							{t("tour.firstVisit.tutorialTitle")}
 						</h3>
 						<p className="mt-1.5 text-h6 text-secondary-white">
-							{t("tour.firstVisit.blankBody")}
+							{t("tour.firstVisit.tutorialBody")}
 						</p>
 					</div>
-					<Button
-						type="button"
-						variant="outline"
-						size="lg"
-						onClick={onCreateBlankProject}
-						disabled={isCreating}
-						className="mt-auto self-end cursor-pointer border-gray bg-transparent text-white hover:bg-primary-gray hover:text-white dark:border-gray"
-					>
-						<Plus className="size-4" />
-						{t("tour.firstVisit.blankCta")}
-					</Button>
+					<div className="mt-auto flex items-center justify-between gap-4">
+						<span className="text-h7 text-lighter-gray">
+							{t("tour.firstVisit.tutorialTime")}
+						</span>
+						<Button
+							type="button"
+							variant="outline"
+							size="lg"
+							onClick={handleFullTutorial}
+							disabled={isCreating}
+							className="cursor-pointer border-gray bg-transparent text-white hover:bg-primary-gray hover:text-white dark:border-gray"
+						>
+							{creating === "full"
+								? t("tour.firstVisit.tutorialCreating")
+								: t("tour.firstVisit.tutorialCta")}
+							<ArrowRight className="size-4" />
+						</Button>
+					</div>
 				</article>
 			</div>
 
@@ -222,8 +231,8 @@ export function FirstVisitWelcome({
 				</p>
 			)}
 
-			<div className="mt-5 flex justify-center gap-6 text-h6">
-				{hasExample && (
+			{hasExample && (
+				<div className="mt-5 flex justify-center text-h6">
 					<button
 						type="button"
 						onClick={onBrowseTemplates}
@@ -232,16 +241,8 @@ export function FirstVisitWelcome({
 					>
 						{t("tour.firstVisit.moreTemplates")}
 					</button>
-				)}
-				<button
-					type="button"
-					onClick={handleFullTutorial}
-					disabled={isCreating}
-					className="cursor-pointer text-secondary-white underline underline-offset-[0.1875rem] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-				>
-					{t("tour.firstVisit.fullTutorial")}
-				</button>
-			</div>
+				</div>
+			)}
 		</section>
 	);
 }

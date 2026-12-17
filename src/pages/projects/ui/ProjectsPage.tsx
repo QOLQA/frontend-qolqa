@@ -191,7 +191,6 @@ export function ProjectsPage({
               onCreateExampleProject={handleCreateExampleProject}
               onCreatePracticeProject={handleCreatePracticeProject}
               onOpenProject={handleOpenSolution}
-              onCreateBlankProject={() => setIsAddProjectModalOpen(true)}
               onBrowseTemplates={() => setIsCreateFromTemplateModalOpen(true)}
             />
           ) : (

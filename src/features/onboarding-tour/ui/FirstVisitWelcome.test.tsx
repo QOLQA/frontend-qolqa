@@ -43,7 +43,6 @@ const renderWelcome = () => {
 		>(),
 		onCreatePracticeProject: vi.fn<(name: string) => Promise<string | null>>(),
 		onOpenProject: vi.fn<(id: string) => void>(),
-		onCreateBlankProject: vi.fn<() => void>(),
 		onBrowseTemplates: vi.fn<() => void>(),
 	};
 	render(<FirstVisitWelcome {...props} />);
@@ -52,6 +51,9 @@ const renderWelcome = () => {
 
 const exploreButton = () =>
 	screen.getByRole("button", { name: /tour\.firstVisit\.exampleCta/ });
+
+const tutorialButton = () =>
+	screen.getByRole("button", { name: /tour\.firstVisit\.tutorialCta/ });
 
 beforeEach(() => {
 	mockGetTemplates.mockReset();
@@ -122,7 +124,7 @@ describe("FirstVisitWelcome", () => {
 		expect(exploreButton()).toBeEnabled();
 	});
 
-	it("offers only the blank path when the templates cannot be loaded", async () => {
+	it("offers only the full tutorial when the templates cannot be loaded", async () => {
 		mockGetTemplates.mockResolvedValueOnce({
 			ok: false,
 			status: 500,
@@ -138,24 +140,18 @@ describe("FirstVisitWelcome", () => {
 		expect(
 			screen.queryByRole("button", { name: "tour.firstVisit.moreTemplates" }),
 		).not.toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: /tour\.firstVisit\.blankCta/ }),
-		).toBeInTheDocument();
+		expect(tutorialButton()).toBeInTheDocument();
 	});
 
-	it("hands the blank project and the template picker to the page", async () => {
+	it("hands the template picker to the page", async () => {
 		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
 		const props = renderWelcome();
 		const user = userEvent.setup();
 
 		await user.click(
-			screen.getByRole("button", { name: /tour\.firstVisit\.blankCta/ }),
-		);
-		await user.click(
-			screen.getByRole("button", { name: "tour.firstVisit.moreTemplates" }),
+			await screen.findByRole("button", { name: "tour.firstVisit.moreTemplates" }),
 		);
 
-		expect(props.onCreateBlankProject).toHaveBeenCalledOnce();
 		expect(props.onBrowseTemplates).toHaveBeenCalledOnce();
 	});
 
@@ -165,9 +161,7 @@ describe("FirstVisitWelcome", () => {
 		props.onCreatePracticeProject.mockResolvedValueOnce("sol-practice");
 		const user = userEvent.setup();
 
-		await user.click(
-			screen.getByRole("button", { name: "tour.firstVisit.fullTutorial" }),
-		);
+		await user.click(tutorialButton());
 
 		await waitFor(() => {
 			expect(props.onOpenProject).toHaveBeenCalledWith("sol-practice");
@@ -180,5 +174,20 @@ describe("FirstVisitWelcome", () => {
 			track: "full",
 			projectId: "sol-practice",
 		});
+	});
+
+	it("shows the progress only on the button of the tour being created", async () => {
+		mockGetTemplates.mockResolvedValueOnce({ ok: true, data: [ecommerce] });
+		const props = renderWelcome();
+		props.onCreatePracticeProject.mockReturnValueOnce(new Promise(() => {}));
+		const user = userEvent.setup();
+
+		await screen.findByRole("heading", { name: "Explore: E-commerce simple" });
+		await user.click(tutorialButton());
+
+		expect(
+			screen.getByRole("button", { name: /tour\.firstVisit\.tutorialCreating/ }),
+		).toBeDisabled();
+		expect(exploreButton()).toBeDisabled();
 	});
 });
