@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthContext } from "@fsd/features/auth";
 import { Logo } from "@fsd/shared/ui/logo";
+import { cn } from "@fsd/shared/lib/classnames";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import {
   AddProjectModal,
@@ -173,10 +174,17 @@ export function ProjectsPage({
       </header>
       <main className="bg-secondary-gray pb-36 min-h-[90vh]">
         <div className="max-w-[1330px] mx-auto">
-          <h1 className="text-center text-white text-h2">
+          {/* With no projects yet the welcome is the page: the list heading
+              stays only for screen readers. */}
+          <h1
+            className={cn(
+              "text-center text-white text-h2",
+              isFirstVisit && "sr-only",
+            )}
+          >
             {t("other.yourProjects")}
           </h1>
-          <hr className="mt-[33px] mb-20 border-gray" />
+          {!isFirstVisit && <hr className="mt-[33px] mb-20 border-gray" />}
 
           {isFirstVisit ? (
             <FirstVisitWelcome

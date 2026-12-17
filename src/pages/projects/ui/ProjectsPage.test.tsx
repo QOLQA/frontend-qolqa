@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const {
@@ -404,6 +404,15 @@ describe("ProjectsPage first visit", () => {
 		expect(
 			screen.queryByRole("button", { name: "start-practice" }),
 		).not.toBeInTheDocument();
+	});
+
+	it("drops the visible list heading and its divider while there are no projects", () => {
+		renderEmptyPage();
+		expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+
+		cleanup();
+		renderPage();
+		expect(screen.getByRole("separator")).toBeInTheDocument();
 	});
 
 	it("keeps the tutorial banner once there are projects", () => {
