@@ -5,6 +5,13 @@ export type TourStatus =
 	| "completed"
 	| "dismissed";
 
+/**
+ * `full` builds a schema from scratch (the long tutorial); `example` walks
+ * through a project created from a template, which already has two versions
+ * and queries, so it can show the metrics and the comparison in a few steps.
+ */
+export type TourTrack = "full" | "example";
+
 export type TourRoute = "modeling" | "comparison";
 
 export type TourPlacement = "top" | "bottom" | "left" | "right";
@@ -41,7 +48,7 @@ export type TourNodeRef = "first" | "second";
 export type TourStep = {
 	/** Also the i18n key: `tour.steps.<id>.title` / `.body`. */
 	id: string;
-	/** 0 = welcome, 1..9 = learning goals, 10 = finish. */
+	/** 0 = welcome, 1..N = learning goals (the track's chapters), N + 1 = finish. */
 	chapter: number;
 	route?: TourRoute;
 	/** `[data-tour="..."]` value, or a full selector builder for dynamic targets. */

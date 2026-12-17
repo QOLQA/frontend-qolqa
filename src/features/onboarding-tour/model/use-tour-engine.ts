@@ -5,10 +5,10 @@ import { usePathname } from "next/navigation";
 import { useShallow } from "zustand/react/shallow";
 import { useSidebarNavStore } from "@fsd/shared/lib/sidebar-nav";
 import { unionRect, type Rect } from "../lib/placement";
-import { nodeCreationStep, resolveSelector, TOUR_STEPS } from "./tour-steps";
+import { getTourSteps, nodeCreationStep, resolveSelector } from "./tour-steps";
 import { readTourSnapshot, relinkNodesByLabel } from "./tour-snapshot";
 import { useTourStore } from "./tour-store";
-import type { TourRoute, TourStep } from "./types";
+import type { TourRoute, TourStep, TourTrack } from "./types";
 
 const LOGIC_INTERVAL_MS = 200;
 const RESET_GRACE_MS = 1200;
@@ -60,6 +60,7 @@ const findTargetRect = (selector: string, highlightAll: boolean): Rect | null =>
 };
 
 export type TourEngineState = {
+	track: TourTrack;
 	step: TourStep;
 	stepIndex: number;
 	isActive: boolean;
@@ -73,15 +74,17 @@ export type TourEngineState = {
 
 export function useTourEngine(): TourEngineState {
 	const pathname = usePathname();
-	const { status, stepIndex, projectId, ctx } = useTourStore(
+	const { status, track, stepIndex, projectId, ctx } = useTourStore(
 		useShallow((state) => ({
 			status: state.status,
+			track: state.track,
 			stepIndex: state.stepIndex,
 			projectId: state.projectId,
 			ctx: state.ctx,
 		})),
 	);
-	const step = TOUR_STEPS[stepIndex] ?? (TOUR_STEPS[0] as TourStep);
+	const steps = getTourSteps(track);
+	const step = steps[stepIndex] ?? (steps[0] as TourStep);
 	const isOnTourProject =
 		!!projectId && pathname === tourRoutePath(projectId, step.route);
 	const isActive = status === "running" && isOnTourProject;
@@ -147,7 +150,7 @@ export function useTourEngine(): TourEngineState {
 
 		const runLogic = (now: number, found: boolean) => {
 			const store = useTourStore.getState();
-			const current = TOUR_STEPS[store.stepIndex];
+			const current = getTourSteps(store.track)[store.stepIndex];
 			if (!current || store.status !== "running") return;
 
 			const relinked = relinkNodesByLabel(readTourSnapshot(), store.ctx);
@@ -232,6 +235,7 @@ export function useTourEngine(): TourEngineState {
 	}, [isActive, stepIndex, targetSelector, highlightAll]);
 
 	return {
+		track,
 		step,
 		stepIndex,
 		isActive,

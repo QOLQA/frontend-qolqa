@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import {
 	ArrowLeft,
 	ArrowRight,
@@ -21,17 +21,30 @@ import {
 	type Rect,
 	type Size,
 } from "../lib/placement";
-import { TOUR_CHAPTERS } from "../model/tour-steps";
-import type { TourStep } from "../model/types";
+import {
+	chapterProgress,
+	firstNavigableIndex,
+	getTourChapters,
+	isFinishStep,
+	type TourChapterKey,
+} from "../model/tour-steps";
+import type { TourStep, TourTrack } from "../model/types";
 import { VersionVerdict } from "./VersionVerdict";
 
-const CHAPTER_COUNT = TOUR_CHAPTERS.length;
 const ARROW_HALF = 6;
 
 const iconButtonClass =
 	"size-8 cursor-pointer rounded-lg text-icon-muted hover:text-icon-intense hover:bg-primary-gray dark:hover:bg-gray";
 
+/** Where the example walkthrough can lead once it ends. */
+export type ExampleFinishActions = {
+	onKeepExploring: () => void;
+	onCreateOwnProject: () => void;
+	onLearnFromScratch: () => void;
+};
+
 type TourCardProps = {
+	track: TourTrack;
 	step: TourStep;
 	stepIndex: number;
 	targetRect: Rect | null;
@@ -42,6 +55,7 @@ type TourCardProps = {
 	onDismiss: () => void;
 	onFinish: () => void;
 	onRestart: () => void;
+	exampleFinish: ExampleFinishActions;
 };
 
 const useViewport = (): Size => {
@@ -81,10 +95,16 @@ function CardArrow({ position }: { position: CardPosition }) {
 	);
 }
 
-function ChapterProgress({ chapter }: { chapter: number }) {
+function ChapterProgress({
+	chapters,
+	chapter,
+}: {
+	chapters: readonly TourChapterKey[];
+	chapter: number;
+}) {
 	return (
 		<div className="flex gap-1" aria-hidden>
-			{TOUR_CHAPTERS.map((key, index) => {
+			{chapters.map((key, index) => {
 				const number = index + 1;
 				return (
 					<span
@@ -102,11 +122,11 @@ function ChapterProgress({ chapter }: { chapter: number }) {
 	);
 }
 
-function ChapterList() {
+function ChapterList({ chapters }: { chapters: readonly TourChapterKey[] }) {
 	const { t } = useTranslation();
 	return (
 		<ol className="mt-4 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-			{TOUR_CHAPTERS.map((key, index) => (
+			{chapters.map((key, index) => (
 				<li
 					key={key}
 					className="flex items-center gap-2 rounded-lg border border-gray bg-secondary-gray px-2.5 py-1.5 text-h7 text-secondary-white dark:border-transparent dark:bg-terciary-gray"
@@ -121,7 +141,32 @@ function ChapterList() {
 	);
 }
 
+/** One full-width choice of the example's closing card. */
+function FinishOption({
+	label,
+	onClick,
+	buttonRef,
+}: {
+	label: string;
+	onClick: () => void;
+	buttonRef?: Ref<HTMLButtonElement>;
+}) {
+	return (
+		<Button
+			ref={buttonRef}
+			type="button"
+			variant="outline"
+			onClick={onClick}
+			className="h-auto w-full cursor-pointer justify-between whitespace-normal border-gray bg-secondary-gray py-2.5 text-left text-white hover:bg-primary-gray hover:text-white dark:border-transparent dark:bg-terciary-gray dark:hover:bg-gray"
+		>
+			{label}
+			<ArrowRight className="size-4 shrink-0" />
+		</Button>
+	);
+}
+
 export function TourCard({
+	track,
 	step,
 	stepIndex,
 	targetRect,
@@ -132,6 +177,7 @@ export function TourCard({
 	onDismiss,
 	onFinish,
 	onRestart,
+	exampleFinish,
 }: TourCardProps) {
 	const { t } = useTranslation();
 	const cardRef = useRef<HTMLDivElement>(null);
@@ -156,12 +202,14 @@ export function TourCard({
 		if (step.manual || !step.target) nextRef.current?.focus();
 	}, [step]);
 
+	const chapters = getTourChapters(track);
+	const { chapter, total: chapterCount } = chapterProgress(track, step);
 	const isWelcome = step.id === "welcome";
-	const isFinish = step.id === "finish";
+	const isFinish = isFinishStep(step);
+	const isExampleFinish = isFinish && track === "example";
 	const isIntro = isWelcome || isFinish;
 	const isAction = !step.manual && !isIntro;
-	const chapter = Math.min(Math.max(step.chapter, 1), CHAPTER_COUNT);
-	const chapterKey = TOUR_CHAPTERS[chapter - 1];
+	const chapterKey = chapters[chapter - 1];
 	const key = (field: string) => `tour.steps.${step.id}.${field}`;
 
 	const position = computeCardPosition(
@@ -217,7 +265,7 @@ export function TourCard({
 									? t("tour.ui.launcher")
 									: t("tour.ui.stepOf")
 											.replace("{current}", String(chapter))
-											.replace("{total}", String(CHAPTER_COUNT))}
+											.replace("{total}", String(chapterCount))}
 							</span>
 							{!isIntro && (
 								<span className="text-h6 font-medium text-white">
@@ -256,7 +304,7 @@ export function TourCard({
 
 				{!isIntro && (
 					<div className="mt-4">
-						<ChapterProgress chapter={chapter} />
+						<ChapterProgress chapters={chapters} chapter={chapter} />
 					</div>
 				)}
 
@@ -272,7 +320,7 @@ export function TourCard({
 						{t(key("body"))}
 					</p>
 
-					{isWelcome && <ChapterList />}
+					{isWelcome && <ChapterList chapters={chapters} />}
 					{isFinish && <VersionVerdict />}
 
 					{step.hasHint && (
@@ -323,7 +371,25 @@ export function TourCard({
 						</>
 					)}
 
-					{isFinish && (
+					{isExampleFinish && (
+						<div className="flex w-full flex-col gap-2">
+							<FinishOption
+								buttonRef={nextRef}
+								label={t("tour.ui.exampleKeepExploring")}
+								onClick={exampleFinish.onKeepExploring}
+							/>
+							<FinishOption
+								label={t("tour.ui.exampleOwnProject")}
+								onClick={exampleFinish.onCreateOwnProject}
+							/>
+							<FinishOption
+								label={t("tour.ui.exampleLearnFromScratch")}
+								onClick={exampleFinish.onLearnFromScratch}
+							/>
+						</div>
+					)}
+
+					{isFinish && !isExampleFinish && (
 						<>
 							<Button
 								type="button"
@@ -351,7 +417,7 @@ export function TourCard({
 								type="button"
 								variant="ghost"
 								onClick={onBack}
-								disabled={stepIndex <= 1}
+								disabled={stepIndex <= firstNavigableIndex(track)}
 								className="cursor-pointer text-secondary-white hover:bg-primary-gray dark:hover:bg-gray"
 							>
 								<ArrowLeft className="size-4" />
