@@ -337,15 +337,15 @@ export const es = {
       metrics: {
         accessPattern: {
           name: "Patrón de acceso",
-          meaning: "menos significa que cada consulta visita menos colecciones: lecturas más simples y rápidas.",
+          meaning: "menos significa menos niveles de documentos anidados y menos relaciones juntas en una colección: el esquema es más simple de recorrer.",
         },
         recoveryCost: {
           name: "Costo de recuperación",
-          meaning: "menos significa menos trabajo para armar los datos que pide una consulta.",
+          meaning: "menos significa menos atributos, documentos anidados y listas que leer.",
         },
         redundancy: {
           name: "Redundancia",
-          meaning: "menos significa menos datos duplicados: actualizar es más barato y todo se mantiene consistente.",
+          meaning: "menos significa menos nombres de colección repetidos en el esquema.",
         },
         completude: {
           name: "Consultas cubiertas",
@@ -450,7 +450,7 @@ export const es = {
       },
       metricsScores: {
         title: "Métricas del diseño",
-        body: "Patrón de acceso: cuántas colecciones debe visitar una consulta.\nCosto de recuperación: qué tan caro es leer los datos.\nRedundancia: cuántos datos están duplicados.\n\nMenor suele ser mejor, pero hay un equilibrio: embeber baja el costo y sube la redundancia.",
+        body: "Patrón de acceso: qué tan anidado y conectado está el esquema.\nCosto de recuperación: cuánto hay que leer (atributos, documentos anidados, listas).\nRedundancia: cuántos nombres de colección se repiten.\n\nMenor suele ser mejor, pero hay un equilibrio: embeber baja el costo y sube la redundancia.",
       },
       versionDuplicate: {
         title: "Crea una versión",
@@ -532,7 +532,7 @@ export const es = {
       },
       exampleMetrics: {
         title: "¿Qué tan bien responde esta versión?",
-        body: "El anillo muestra cuántas de las consultas puede responder esta versión. Los recuadros miden cuánto cuesta responderlas: cuántas colecciones visita cada consulta, el trabajo para armar los datos y cuántos datos se repiten. Los costos más bajos son mejores.",
+        body: "El anillo muestra cuántas de las consultas puede responder esta versión. Los recuadros miden la forma del esquema: qué tan anidado y conectado está, cuánto hay que leer y cuántos nombres se repiten. Menos es mejor. Usa el \u24d8 junto a cada métrica para ver cómo funciona.",
       },
       exampleSwitch: {
         title: "Tu turno: cambia de versión",
@@ -540,7 +540,7 @@ export const es = {
       },
       exampleSwitchResult: {
         title: "Mismas consultas, otros puntajes",
-        body: "Cambiar cómo se guardan los datos cambió lo que cuesta responder las mismas consultas. Casi nunca un diseño gana en todas las métricas: QOLQA te muestra el equilibrio para que elijas.",
+        body: "Cambiar cómo se guardan los datos cambió los puntajes, aun con las mismas consultas. Casi nunca un diseño gana en todas las métricas: QOLQA te muestra el equilibrio para que elijas.",
       },
       exampleCompareOpen: {
         title: "Compáralas lado a lado",
@@ -562,6 +562,72 @@ export const es = {
   },
 
   // Comparison
+  metricsGuide: {
+    openInfo: "¿Qué significa {metric}?",
+    higherIsBetter: "Más es mejor",
+    lowerIsBetter: "Menos es mejor",
+    completude: {
+      name: "Completitud",
+      intro: "Qué parte de tus consultas puede responder el esquema. Una consulta cuenta cuando todas las colecciones que usa existen y están conectadas entre sí. Dos colecciones están conectadas si:",
+      parts: {
+        line: { term: "las une una línea de relación,", text: "o" },
+        nested: { term: "una está anidada como documento", text: "dentro de la otra." },
+      },
+      outro: "Si falta una colección o quedan sueltas, la consulta no cuenta.",
+    },
+    accessPattern: {
+      name: "Patrón de acceso",
+      intro: "Cuántos \u201csaltos\u201d hay que dar para llegar a los datos. Junta dos cosas:",
+      parts: {
+        nesting: { term: "Anidamiento:", text: "cada documento metido dentro de otro es un nivel más. Se suman los niveles extra de todas las colecciones." },
+        relations: { term: "Relaciones:", text: "se busca la colección con más líneas de relación y se cuentan sus líneas." },
+      },
+      outro: "Las relaciones pesan un poco más que los niveles. Un esquema plano y con pocas líneas por colección tiene un patrón de acceso bajo.",
+    },
+    recoveryCost: {
+      name: "Costo de recuperación",
+      intro: "Cuánta información hay que leer en el esquema. Es como contar piezas, y se suman tres cosas:",
+      parts: {
+        attributes: { term: "Cada atributo", text: "(id, status, total\u2026), también los que están dentro de documentos anidados." },
+        structures: { term: "Cada documento anidado o lista", text: "(atributo de tipo arreglo)." },
+        accessPattern: { term: "El patrón de acceso", text: "del esquema." },
+      },
+      outro: "Atributos y estructuras pesan casi lo mismo. Más campos y más cosas metidas dentro de otras hacen más costoso leer.",
+    },
+    redundancy: {
+      name: "Redundancia",
+      intro: "Cuántas veces se repite el nombre de una colección o documento anidado en el esquema. Solo compara nombres: customer y customers cuentan como distintos.",
+    },
+    total: {
+      name: "Total",
+      intro: "La suma del patrón de acceso, el costo de recuperación y la redundancia. Sirve para comparar versiones de un vistazo. La completitud no entra: revísala aparte, porque un esquema que no responde tus consultas no sirve aunque su total sea bajo.",
+    },
+    illustration: {
+      queryUses: "Consulta que usa orders y payments",
+      line: "línea",
+      nested: "anidada",
+      apart: "sueltas",
+      apartNote: "sin línea ni anidamiento: no se responde",
+      nesting: "Anidamiento",
+      relations: "Relaciones",
+      extraLevels: "2 niveles extra",
+      firstLevel: "(orders ya es el nivel 1)",
+      relationCount: "3 relaciones",
+      mostLinked: "(de la que más tiene)",
+      nestedTag: "(anidado)",
+      attributeCount: "5 atributos",
+      nestedCount: "1 anidado",
+      plusAccess: "patrón",
+      pattern: "de acceso",
+      resultLine1: "= costo de",
+      resultLine2: "recuperación",
+      repeatedName: "mismo nombre 2 veces \u2192 la redundancia sube 1",
+      access: "acceso",
+      recovery: "recuperación",
+      redundancyShort: "redund.",
+      total: "= total",
+    },
+  },
   comparison: {
     completudeUnavailable:
       "La completitud de queries no está disponible en este momento.",

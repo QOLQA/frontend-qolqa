@@ -2,15 +2,16 @@
 
 import { useHandledQueriesPercentage } from "@fsd/features/schema-metrics-calculation";
 import {
-	Label,
 	PolarGrid,
-	PolarRadiusAxis,
 	RadialBar,
 	RadialBarChart,
 	ResponsiveContainer,
 } from "recharts";
+import { MetricInfoButton } from "./MetricInfoButton";
 
-export function QueryStatsGraph() {
+const METRIC_NAME = "Completude";
+
+export function QueryStatsGraph({ onInfo }: { onInfo: () => void }) {
 	const handledPercentage = useHandledQueriesPercentage();
 	const porcentageAngle = (handledPercentage * 360) / 100;
 	const chartData = [
@@ -21,71 +22,49 @@ export function QueryStatsGraph() {
 	];
 
 	return (
-		<ResponsiveContainer
-			width="100%"
-			height="100%"
-			className="aspect-square max-h-[250px]"
-		>
-			<RadialBarChart
-				data={chartData}
-				startAngle={0}
-				endAngle={porcentageAngle}
-				innerRadius={77}
-				outerRadius={98}
+		<div className="relative">
+			<ResponsiveContainer
+				width="100%"
+				height="100%"
+				className="aspect-square max-h-[250px]"
 			>
-				<defs>
-					<filter id="metric-gauge-glow">
-						<feGaussianBlur stdDeviation="4" result="coloredBlur" />
-						<feMerge>
-							<feMergeNode in="coloredBlur" />
-							<feMergeNode in="SourceGraphic" />
-						</feMerge>
-					</filter>
-				</defs>
-				<PolarGrid
-					gridType="circle"
-					radialLines={false}
-					stroke="none"
-					className="metric-gauge-glow first:fill-[var(--metric-gauge-track)] last:fill-[var(--metric-gauge-center)]"
-					polarRadius={[80, 73]}
-				/>
-				<RadialBar
-					dataKey="porcentage"
-					cornerRadius={10}
-					className="metric-gauge-glow"
-				/>
-				<PolarRadiusAxis tick={false} tickLine={false} axisLine={false}>
-					<Label
-						content={({ viewBox }) => {
-							if (viewBox && "cx" in viewBox && "cy" in viewBox) {
-								return (
-									<text
-										x={viewBox.cx}
-										y={viewBox.cy}
-										textAnchor="middle"
-										dominantBaseline="middle"
-									>
-										<tspan
-											x={viewBox.cx}
-											y={(viewBox.cy || 0) - 2}
-											className="fill-[var(--metric-gauge-label)] text-4xl font-bold"
-										>
-											{handledPercentage}%
-										</tspan>
-										<tspan
-											x={viewBox.cx}
-											y={(viewBox.cy || 0) + 32}
-											className="fill-[var(--metric-gauge-label)] text-p"
-										>
-											Completude
-										</tspan>
-									</text>
-								);
-							}
-						}}
+				<RadialBarChart
+					data={chartData}
+					startAngle={0}
+					endAngle={porcentageAngle}
+					innerRadius={77}
+					outerRadius={98}
+				>
+					<defs>
+						<filter id="metric-gauge-glow">
+							<feGaussianBlur stdDeviation="4" result="coloredBlur" />
+							<feMerge>
+								<feMergeNode in="coloredBlur" />
+								<feMergeNode in="SourceGraphic" />
+							</feMerge>
+						</filter>
+					</defs>
+					<PolarGrid
+						gridType="circle"
+						radialLines={false}
+						stroke="none"
+						className="metric-gauge-glow first:fill-[var(--metric-gauge-track)] last:fill-[var(--metric-gauge-center)]"
+						polarRadius={[80, 73]}
 					/>
-				</PolarRadiusAxis>
-			</RadialBarChart>
-		</ResponsiveContainer>
+					<RadialBar
+						dataKey="porcentage"
+						cornerRadius={10}
+						className="metric-gauge-glow"
+					/>
+				</RadialBarChart>
+			</ResponsiveContainer>
+			<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-[var(--metric-gauge-label)]">
+				<span className="text-4xl font-bold">{handledPercentage}%</span>
+				<span className="pointer-events-auto mt-1 inline-flex items-center gap-1 text-p">
+					<span>{METRIC_NAME}</span>
+					<MetricInfoButton metricName={METRIC_NAME} onClick={onInfo} />
+				</span>
+			</div>
+		</div>
 	);
 }

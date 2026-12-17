@@ -2,8 +2,14 @@
 
 import type { StatType } from "@fsd/entities/solution";
 import { LineStats } from "./LineStats";
+import { MetricInfoButton } from "./MetricInfoButton";
 
-export function StatsLineTotal({ data }: { data: StatType[] }) {
+type StatsLineTotalProps = {
+	data: StatType[];
+	onInfo: () => void;
+};
+
+export function StatsLineTotal({ data, onInfo }: StatsLineTotalProps) {
 	const totalValue = data.reduce((sum, stat) => sum + stat.value, 0);
 
 	return (
@@ -14,7 +20,10 @@ export function StatsLineTotal({ data }: { data: StatType[] }) {
 				<span className="text-h2 font-bold">
 					{parseFloat(totalValue.toFixed(2))}
 				</span>
-				<span className="text-h5">total</span>
+				<span className="inline-flex items-center gap-1 text-h5">
+					<span>total</span>
+					<MetricInfoButton metricName="total" onClick={onInfo} />
+				</span>
 			</div>
 		</div>
 	);

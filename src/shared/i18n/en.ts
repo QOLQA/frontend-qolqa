@@ -333,15 +333,15 @@ export const en = {
       metrics: {
         accessPattern: {
           name: "Access pattern",
-          meaning: "less means each query visits fewer collections, so reads are simpler and faster.",
+          meaning: "less means fewer levels of nested documents and fewer relationships piled on one collection, so the schema is simpler to navigate.",
         },
         recoveryCost: {
           name: "Recovery cost",
-          meaning: "less means less work to assemble the data a query needs.",
+          meaning: "less means fewer attributes, nested documents and lists to read.",
         },
         redundancy: {
           name: "Redundancy",
-          meaning: "less means less duplicated data, so updates are cheaper and stay consistent.",
+          meaning: "less means fewer collection names repeated across the schema.",
         },
         completude: {
           name: "Queries covered",
@@ -446,7 +446,7 @@ export const en = {
       },
       metricsScores: {
         title: "Design metrics",
-        body: "Access pattern: how many collections a query has to visit.\nRecovery cost: how expensive it is to read the data.\nRedundancy: how much data is duplicated.\n\nLower is usually better, but it's a trade-off: embedding lowers cost and raises redundancy.",
+        body: "Access pattern: how nested and linked the schema is.\nRecovery cost: how much there is to read (attributes, nested documents, lists).\nRedundancy: how many collection names repeat.\n\nLower is usually better, but it's a trade-off: embedding lowers cost and raises redundancy.",
       },
       versionDuplicate: {
         title: "Create a version",
@@ -528,7 +528,7 @@ export const en = {
       },
       exampleMetrics: {
         title: "How well does this version answer?",
-        body: "The ring shows how many of the queries this version can answer. The tiles measure what answering them costs: how many collections each query visits, the work to assemble the data and how much data is duplicated. Lower costs are better.",
+        body: "The ring shows how many of the queries this version can answer. The tiles measure the shape of the schema: how nested and linked it is, how much there is to read and how many names repeat. Lower is better. Use the \u24d8 next to each metric to see how it works.",
       },
       exampleSwitch: {
         title: "Your turn: switch versions",
@@ -536,7 +536,7 @@ export const en = {
       },
       exampleSwitchResult: {
         title: "Same queries, different scores",
-        body: "Changing how the data is stored changed what it costs to answer the same queries. Usually no design wins on every metric: QOLQA shows you the trade-off so you can choose.",
+        body: "Changing how the data is stored changed the scores, even with the same queries. Usually no design wins on every metric: QOLQA shows you the trade-off so you can choose.",
       },
       exampleCompareOpen: {
         title: "Compare them side by side",
@@ -558,6 +558,72 @@ export const en = {
   },
 
   // Comparison
+  metricsGuide: {
+    openInfo: "What does {metric} mean?",
+    higherIsBetter: "Higher is better",
+    lowerIsBetter: "Lower is better",
+    completude: {
+      name: "Completude",
+      intro: "How many of your queries the schema can answer. A query counts when every collection it uses exists and they are all connected to each other. Two collections are connected when:",
+      parts: {
+        line: { term: "a relationship line", text: "joins them, or" },
+        nested: { term: "one is nested as a document", text: "inside the other." },
+      },
+      outro: "If a collection is missing or they are left apart, the query does not count.",
+    },
+    accessPattern: {
+      name: "Access Pattern",
+      intro: "How many \u201chops\u201d it takes to reach the data. It combines two things:",
+      parts: {
+        nesting: { term: "Nesting:", text: "every document nested inside another is one more level. The extra levels of all collections are added up." },
+        relations: { term: "Relationships:", text: "take the collection with the most relationship lines and count its lines." },
+      },
+      outro: "Relationships weigh a bit more than levels. A flat schema with few lines per collection has a low access pattern.",
+    },
+    recoveryCost: {
+      name: "Recovery Cost",
+      intro: "How much information there is to read in the schema. Think of it as counting pieces; three things add up:",
+      parts: {
+        attributes: { term: "Every attribute", text: "(id, status, total\u2026), including those inside nested documents." },
+        structures: { term: "Every nested document or list", text: "(an attribute of array type)." },
+        accessPattern: { term: "The access pattern", text: "of the schema." },
+      },
+      outro: "Attributes and structures weigh about the same. More fields and more things nested inside others make reading more expensive.",
+    },
+    redundancy: {
+      name: "Redundancy",
+      intro: "How many times the name of a collection or nested document is repeated in the schema. Only names are compared: customer and customers count as different.",
+    },
+    total: {
+      name: "Total",
+      intro: "The sum of the access pattern, the recovery cost and the redundancy. It helps compare versions at a glance. Completude is not part of it: check it separately, because a schema that cannot answer your queries is no good even if its total is low.",
+    },
+    illustration: {
+      queryUses: "Query on orders and payments",
+      line: "line",
+      nested: "nested",
+      apart: "apart",
+      apartNote: "no line or nesting: not answered",
+      nesting: "Nesting",
+      relations: "Relationships",
+      extraLevels: "2 extra levels",
+      firstLevel: "(orders is level 1)",
+      relationCount: "3 relationships",
+      mostLinked: "(of the most linked one)",
+      nestedTag: "(nested)",
+      attributeCount: "5 attributes",
+      nestedCount: "1 nested",
+      plusAccess: "access",
+      pattern: "pattern",
+      resultLine1: "= recovery",
+      resultLine2: "cost",
+      repeatedName: "same name twice \u2192 redundancy goes up by 1",
+      access: "access",
+      recovery: "recovery",
+      redundancyShort: "redund.",
+      total: "= total",
+    },
+  },
   comparison: {
     completudeUnavailable: "Query completeness is unavailable right now.",
   },

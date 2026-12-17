@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within, act } from "@testing-library/react";
+import { render, screen, within, act, fireEvent } from "@testing-library/react";
 import { MetricsPanel } from "./MetricsPanel";
 import { useSolutionStore } from "@fsd/entities/solution";
 import {
@@ -104,5 +104,35 @@ describe("MetricsPanel (integración de UI)", () => {
 		// El componente se re-renderiza por suscripción al store
 		expect(getMetricValue("Redundancy")).toBe("0");
 		expect(getMetricValue("Access Pattern")).toBe("0");
+	});
+
+	it("abre un modal solo con la métrica cuyo ⓘ se pulsó", () => {
+		render(<MetricsPanel />);
+
+		fireEvent.click(screen.getByRole("button", { name: "What does Recovery Cost mean?" }));
+
+		const dialog = screen.getByRole("dialog", { name: "Recovery Cost" });
+		expect(within(dialog).getByText("Lower is better")).toBeInTheDocument();
+		expect(within(dialog).queryByText("Access Pattern")).not.toBeInTheDocument();
+		expect(within(dialog).queryByText("Redundancy")).not.toBeInTheDocument();
+	});
+
+	it("cambia de métrica según el ⓘ pulsado", () => {
+		render(<MetricsPanel />);
+
+		fireEvent.click(screen.getByRole("button", { name: "What does total mean?" }));
+		expect(screen.getByRole("dialog", { name: "Total" })).toBeInTheDocument();
+
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+		fireEvent.click(screen.getByRole("button", { name: "What does Redundancy mean?" }));
+		expect(screen.getByRole("dialog", { name: "Redundancy" })).toBeInTheDocument();
+	});
+
+	it("ofrece un ⓘ para cada métrica puntuada y para el total", () => {
+		render(<MetricsPanel />);
+
+		for (const name of ["Access Pattern", "Recovery Cost", "Redundancy", "total"]) {
+			expect(screen.getByRole("button", { name: `What does ${name} mean?` })).toBeInTheDocument();
+		}
 	});
 });

@@ -22,6 +22,7 @@ export type {
 	AttributeNodeProps,
 	TableNodeProps,
 	StatType,
+	StatId,
 } from "./model/solution-model";
 export {
 	useSolutionStore,
