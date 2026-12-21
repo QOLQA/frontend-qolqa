@@ -1,0 +1,54 @@
+/* Landing palette: the app colors plus brighter "ink" tones for text on dark */
+.theme {
+	--lp-bg: #f9fafb;
+	--lp-s1: #f3f4f6;
+	--lp-s2: #ffffff;
+	--lp-s3: #ffffff;
+	--lp-s4: #ededed;
+	--lp-line: #e5e7eb;
+	--lp-line-soft: #eceef1;
+	--lp-muted: #6b7280;
+	--lp-text2: #374151;
+	--lp-text: #111827;
+	--lp-strong: #030712;
+	--lp-blue: #0052cc;
+	--lp-blue-ink: #0052cc;
+	--lp-green: #009966;
+	--lp-green-ink: #007a52;
+	--lp-purple: #6e11b0;
+	--lp-purple-ink: #6e11b0;
+	--lp-red: #fb2c36;
+	--lp-red-ink: #d4202a;
+	--lp-track: #e5e7eb;
+	--lp-dot: rgba(17, 24, 39, 0.09);
+	--lp-glass: rgba(255, 255, 255, 0.78);
+	--lp-shadow: 0 1.5rem 4rem rgba(17, 24, 39, 0.14);
+	--lp-card-shadow: 0 -1.5rem 4rem rgba(17, 24, 39, 0.12);
+}
+
+:global(.dark) .theme {
+	--lp-bg: #0f0f0f;
+	--lp-s1: #171717;
+	--lp-s2: #1e1e1e;
+	--lp-s3: #232323;
+	--lp-s4: #292929;
+	--lp-line: #363636;
+	--lp-line-soft: #262626;
+	--lp-muted: #747474;
+	--lp-text2: #9d9d9d;
+	--lp-text: #dfdfdf;
+	--lp-strong: #ffffff;
+	--lp-blue: #0052cc;
+	--lp-blue-ink: #6ea8ff;
+	--lp-green: #00875a;
+	--lp-green-ink: #3ddc97;
+	--lp-purple: #5243aa;
+	--lp-purple-ink: #a99bff;
+	--lp-red: #e93544;
+	--lp-red-ink: #ff7a85;
+	--lp-track: #3c4254;
+	--lp-dot: rgba(255, 255, 255, 0.07);
+	--lp-glass: rgba(23, 23, 23, 0.72);
+	--lp-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.55);
+	--lp-card-shadow: 0 -1.5rem 4rem rgba(0, 0, 0, 0.35);
+}

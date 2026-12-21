@@ -1,55 +1,40 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, type ReactNode } from "react";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-// Registrar ScrollTrigger a nivel cliente
-if (typeof window !== "undefined") {
-  gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger);
+
+/** Share of the remaining distance covered each frame: lower glides longer */
+const LENIS_LERP = 0.1;
+const TOUCH_MULTIPLIER = 1.8;
+/** Anchor jumps stop below the fixed header */
+const ANCHOR_OFFSET_REM = -5;
+
+/** Lenis smooth scroll synced with ScrollTrigger; also smooths the in-page links */
+export function SmoothScrollProvider({ children }: { children: ReactNode }) {
+	useEffect(() => {
+		const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+		const lenis = new Lenis({
+			lerp: LENIS_LERP,
+			smoothWheel: true,
+			touchMultiplier: TOUCH_MULTIPLIER,
+			anchors: { offset: ANCHOR_OFFSET_REM * rem },
+		});
+
+		lenis.on("scroll", ScrollTrigger.update);
+		const tick = (time: number) => lenis.raf(time * 1000);
+		gsap.ticker.add(tick);
+		gsap.ticker.lagSmoothing(0);
+
+		return () => {
+			gsap.ticker.remove(tick);
+			lenis.destroy();
+		};
+	}, []);
+
+	return <>{children}</>;
 }
-
-interface SmoothScrollProviderProps {
-  children: React.ReactNode;
-}
-
-export const SmoothScrollProvider = ({
-  children,
-}: SmoothScrollProviderProps) => {
-  const lenisRef = useRef<Lenis | null>(null);
-
-  useEffect(() => {
-    // Inicialización de Lenis con inercia física suave
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      wheelMultiplier: 1,
-      touchMultiplier: 1.8,
-    });
-
-    lenisRef.current = lenis;
-
-    // Sincronizar Lenis con GSAP ScrollTrigger
-    lenis.on("scroll", ScrollTrigger.update);
-
-    // Conectar el Ticker de GSAP con la renderización por frame de Lenis
-    const updateTicker = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-
-    gsap.ticker.add(updateTicker);
-    gsap.ticker.lagSmoothing(0);
-
-    return () => {
-      gsap.ticker.remove(updateTicker);
-      lenis.destroy();
-      lenisRef.current = null;
-    };
-  }, []);
-
-  return <>{children}</>;
-};
