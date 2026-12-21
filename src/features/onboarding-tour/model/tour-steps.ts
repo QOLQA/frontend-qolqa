@@ -1,5 +1,5 @@
 import { findNodeIdByLabel } from "./tour-snapshot";
-import type { TourContext, TourSnapshot, TourStep } from "./types";
+import type { TourContext, TourSnapshot, TourStep, TourTrack } from "./types";
 
 export const tourSelector = (anchor: string) => `[data-tour="${anchor}"]`;
 
@@ -336,6 +336,13 @@ export const TOUR_STEPS: TourStep[] = [
 
 	// 9 · Comparison
 	{
+		id: "compareMetricsOpen",
+		chapter: 9,
+		target: "sidebar-metrics",
+		placement: "right",
+		advanceOnClick: tourSelector("sidebar-metrics"),
+	},
+	{
 		id: "compareOpen",
 		chapter: 9,
 		target: "sidebar-title-action",
@@ -376,6 +383,145 @@ export const TOUR_CHAPTERS = [
 	"compare",
 ] as const;
 
+const selectedVersionChanged = (snapshot: TourSnapshot, ctx: TourContext) =>
+	Boolean(ctx.baseline?.selectedVersionId) &&
+	snapshot.selectedVersionId !== ctx.baseline?.selectedVersionId;
+
+/** The answered-queries ring plus the cost tiles: the whole verdict of a version. */
+const metricsPanel = `${tourSelector("metrics-queries")}, ${tourSelector("metrics-scores")} > *`;
+
+/**
+ * Short walkthrough of a project created from a template. The project already
+ * has two contrasting versions and their queries, so the user mostly looks and
+ * clicks what is highlighted; the only action is switching versions to watch
+ * the scores change. Each sidebar panel is opened by the user, from its icon,
+ * so they learn where it lives. Copy stays generic so it fits every template.
+ */
+export const EXAMPLE_TOUR_STEPS: TourStep[] = [
+	{
+		id: "exampleSchema",
+		chapter: 1,
+		target: ".react-flow__node",
+		highlightAll: true,
+		placement: "right",
+		panel: "Database",
+		manual: true,
+	},
+	{
+		id: "exampleVersions",
+		chapter: 2,
+		target: "version-dropdown",
+		placement: "bottom",
+		manual: true,
+	},
+	{
+		id: "exampleQueriesOpen",
+		chapter: 3,
+		target: "sidebar-queries",
+		placement: "right",
+		advanceOnClick: tourSelector("sidebar-queries"),
+	},
+	{
+		id: "exampleQueries",
+		chapter: 3,
+		target: "queries-list",
+		placement: "right",
+		panel: "Queries",
+		manual: true,
+	},
+	{
+		id: "exampleMetricsOpen",
+		chapter: 4,
+		target: "sidebar-metrics",
+		placement: "right",
+		advanceOnClick: tourSelector("sidebar-metrics"),
+	},
+	{
+		id: "exampleMetrics",
+		chapter: 4,
+		target: metricsPanel,
+		highlightAll: true,
+		placement: "right",
+		panel: "Metrics",
+		manual: true,
+	},
+	{
+		id: "exampleSwitch",
+		chapter: 5,
+		// Includes the open version list, so the card is placed beside it.
+		target: `${tourSelector("version-dropdown")}, ${tourSelector("version-dropdown-panel")}`,
+		highlightAll: true,
+		placement: "bottom",
+		panel: "Metrics",
+		check: selectedVersionChanged,
+	},
+	{
+		id: "exampleSwitchResult",
+		chapter: 5,
+		target: metricsPanel,
+		highlightAll: true,
+		placement: "right",
+		panel: "Metrics",
+		manual: true,
+	},
+	{
+		id: "exampleCompareOpen",
+		chapter: 6,
+		target: "sidebar-title-action",
+		placement: "bottom",
+		panel: "Metrics",
+		advanceOnClick: tourSelector("sidebar-title-action"),
+	},
+	{
+		id: "exampleComparison",
+		chapter: 6,
+		route: "comparison",
+		target: "comparison-charts",
+		placement: "bottom",
+		manual: true,
+	},
+	{ id: "exampleFinish", chapter: 7, route: "comparison" },
+];
+
+export const EXAMPLE_TOUR_CHAPTERS = [
+	"schema",
+	"versions",
+	"queries",
+	"metrics",
+	"tryIt",
+	"compare",
+] as const;
+
+export type TourChapterKey =
+	| (typeof TOUR_CHAPTERS)[number]
+	| (typeof EXAMPLE_TOUR_CHAPTERS)[number];
+
+export const getTourSteps = (track: TourTrack): TourStep[] =>
+	track === "example" ? EXAMPLE_TOUR_STEPS : TOUR_STEPS;
+
+export const getTourChapters = (track: TourTrack): readonly TourChapterKey[] =>
+	track === "example" ? EXAMPLE_TOUR_CHAPTERS : TOUR_CHAPTERS;
+
+/** First step with a Back button: the full track opens with a welcome card. */
+export const firstNavigableIndex = (track: TourTrack) =>
+	getTourSteps(track)[0]?.id === "welcome" ? 1 : 0;
+
+/**
+ * True once the user has really begun the tour: past the welcome card of the
+ * full track (the example starts on its first step, so it always counts).
+ */
+export const hasTourProgress = (track: TourTrack, stepIndex: number) =>
+	stepIndex >= firstNavigableIndex(track);
+
+/** "Chapter n of total" for a step, clamped to the chapters of its track. */
+export const chapterProgress = (track: TourTrack, step: TourStep) => {
+	const total = getTourChapters(track).length;
+	return { chapter: Math.min(Math.max(step.chapter, 1), total), total };
+};
+
+export const isFinishStep = (step: TourStep) =>
+	step.id === "finish" || step.id === "exampleFinish";
+
 export const resolveSelector = (
 	value: string | ((ctx: TourContext) => string) | undefined,
 	ctx: TourContext,
@@ -387,8 +533,8 @@ export const resolveSelector = (
 		: tourSelector(value);
 };
 
-export const findStepIndex = (id: string) =>
-	TOUR_STEPS.findIndex((step) => step.id === id);
+export const findStepIndex = (id: string, track: TourTrack = "full") =>
+	getTourSteps(track).findIndex((step) => step.id === id);
 
 /** Step that (re)creates the node a step depends on. */
 export const nodeCreationStep = (ref: "first" | "second") =>

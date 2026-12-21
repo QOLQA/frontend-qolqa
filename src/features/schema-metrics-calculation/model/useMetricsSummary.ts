@@ -17,6 +17,7 @@ export function useMetricsSummary(): StatType[] {
 
     return [
       {
+        id: "accessPattern",
         name: "Access Pattern",
         value: summary.accessPattern,
         color: "var(--metric-access)",
@@ -24,6 +25,7 @@ export function useMetricsSummary(): StatType[] {
         foreground: "var(--metric-access-foreground)",
       },
       {
+        id: "recoveryCost",
         name: "Recovery Cost",
         value: summary.recoveryCost,
         color: "var(--metric-recovery)",
@@ -31,6 +33,7 @@ export function useMetricsSummary(): StatType[] {
         foreground: "var(--metric-recovery-foreground)",
       },
       {
+        id: "redundancy",
         name: "Redundancy",
         value: summary.redundancy,
         color: "var(--metric-redundancy)",

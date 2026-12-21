@@ -109,7 +109,11 @@ export interface VersionFrontend {
 	_id: string;
 }
 
+/** Stable identifier of a scored metric, independent of its display name. */
+export type StatId = "accessPattern" | "recoveryCost" | "redundancy";
+
 export interface StatType {
+	id: StatId;
 	name: string;
 	value: number;
 	/** Accent color for the stacked bar */

@@ -49,6 +49,7 @@ export function getMetricsTotal(values: DemoMetricValues): number {
 export function toStats(values: DemoMetricValues): StatType[] {
 	return [
 		{
+			id: "accessPattern",
 			name: "Access Pattern",
 			value: roundMetric(values.accessPattern),
 			color: "var(--metric-access)",
@@ -56,6 +57,7 @@ export function toStats(values: DemoMetricValues): StatType[] {
 			foreground: "var(--metric-access-foreground)",
 		},
 		{
+			id: "recoveryCost",
 			name: "Recovery Cost",
 			value: roundMetric(values.recoveryCost),
 			color: "var(--metric-recovery)",
@@ -63,6 +65,7 @@ export function toStats(values: DemoMetricValues): StatType[] {
 			foreground: "var(--metric-recovery-foreground)",
 		},
 		{
+			id: "redundancy",
 			name: "Redundancy",
 			value: roundMetric(values.redundancy),
 			color: "var(--metric-redundancy)",

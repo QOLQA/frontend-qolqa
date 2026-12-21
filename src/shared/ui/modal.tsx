@@ -20,6 +20,13 @@ interface ModalProps {
 	showCloseButton?: boolean;
 	onReturnPreviewsStep?: () => void;
 	contentClassName?: string;
+	/**
+	 * Extra classes for the content wrapper that holds `children`. Use it with
+	 * `contentClassName` to cap the dialog and scroll only its body, e.g.
+	 * `contentClassName="max-h-[calc(100dvh-2rem)]"` plus
+	 * `bodyClassName="min-h-0 overflow-y-auto"`.
+	 */
+	bodyClassName?: string;
 	/** Anchor used by the guided tutorial (`data-tour`). */
 	tourId?: string;
 	/** Overrides the label derived from `type`. */
@@ -27,6 +34,10 @@ interface ModalProps {
 	cancelLabel?: string;
 	/** Disables both actions while an async submit is running. */
 	isSubmitting?: boolean;
+	/** Disables only the primary action, leaving cancel available. */
+	submitDisabled?: boolean;
+	/** Marks the dialog busy without disabling actions (e.g. an initial data load). */
+	isBusy?: boolean;
 	/** Use "alertdialog" for confirmations that interrupt the user's flow. */
 	role?: "dialog" | "alertdialog";
 }
@@ -41,10 +52,13 @@ export function Modal({
 	showCloseButton = true,
 	onReturnPreviewsStep,
 	contentClassName,
+	bodyClassName,
 	tourId,
 	submitLabel,
 	cancelLabel,
 	isSubmitting = false,
+	submitDisabled = false,
+	isBusy = false,
 	role,
 }: ModalProps) {
 	const { t } = useTranslation();
@@ -79,6 +93,8 @@ export function Modal({
 	};
 
 	const handleSubmit = async () => {
+		if (submitDisabled) return;
+
 		const result = await onSubmit?.();
 		if (result !== false) {
 			handleClose();
@@ -103,7 +119,7 @@ export function Modal({
 			onClick={handleBackdropClick}
 			onKeyDown={handleKeyDown}
 			role={role}
-			aria-busy={isSubmitting || undefined}
+			aria-busy={isSubmitting || isBusy || undefined}
 			className="backdrop:bg-black/80 backdrop:backdrop-blur-sm bg-transparent p-0 max-w-none max-h-none m-auto"
 		>
 			<div
@@ -115,7 +131,7 @@ export function Modal({
 				)}
 			>
 				{/* Header */}
-				<div className="relative flex items-center justify-center pb-5">
+				<div className="relative flex shrink-0 items-center justify-center pb-5">
 					{onReturnPreviewsStep && (
 						<Button
 							type="button"
@@ -146,10 +162,10 @@ export function Modal({
 				<div className="w-full h-[2px] bg-gray shrink-0" />
 
 				{/* Content — explicit top/bottom gap from divider and actions */}
-				<div className="pt-4 pb-4">{children}</div>
+				<div className={cn("pt-4 pb-4", bodyClassName)}>{children}</div>
 
 				{/* Footer */}
-				<div className="flex justify-end gap-4">
+				<div className="flex shrink-0 justify-end gap-4">
 					<Button
 						variant="danger"
 						type="button"
@@ -164,7 +180,7 @@ export function Modal({
 						variant="success"
 						type="button"
 						onClick={handleSubmit}
-						disabled={isSubmitting}
+						disabled={isSubmitting || submitDisabled}
 						className="min-w-[6rem] cursor-pointer !text-h3"
 					>
 						{submitLabel ??

@@ -2,9 +2,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Node } from "@xyflow/react";
 import { useQueriesStore } from "@fsd/entities/query";
 import { useSolutionStore, type TableData } from "@fsd/entities/solution";
-import { findStepIndex, TOUR_STEPS } from "./tour-steps";
+import {
+	EXAMPLE_TOUR_STEPS,
+	findStepIndex,
+	firstNavigableIndex,
+	TOUR_STEPS,
+} from "./tour-steps";
 import { readTourSnapshot, relinkNodesByLabel } from "./tour-snapshot";
-import { useTourStore } from "./tour-store";
+import { bindTourStoreToUser, useTourStore } from "./tour-store";
 import type { TourContext } from "./types";
 
 const makeNode = (id: string, columns = 1, nested = 0): Node<TableData> => ({
@@ -51,9 +56,11 @@ describe("tour store", () => {
 		useQueriesStore.setState({ queries: [] });
 		useTourStore.setState({
 			status: "idle",
+			track: "full",
 			stepIndex: 0,
 			projectId: null,
 			ctx: {},
+			isFullTourOffered: false,
 		});
 	});
 
@@ -89,6 +96,112 @@ describe("tour store", () => {
 		useTourStore.getState().start("p1");
 		useTourStore.getState().back();
 		expect(useTourStore.getState().stepIndex).toBe(0);
+	});
+
+	it("runs the example track without a welcome step", () => {
+		useTourStore.getState().start("p1", "example");
+		const state = useTourStore.getState();
+		expect(state.track).toBe("example");
+		expect(EXAMPLE_TOUR_STEPS[state.stepIndex]?.id).toBe("exampleSchema");
+		expect(firstNavigableIndex("example")).toBe(0);
+		expect(firstNavigableIndex("full")).toBe(1);
+	});
+
+	it("completes the example track after its own last step", () => {
+		const store = useTourStore.getState();
+		store.start("p1", "example");
+		store.goTo(EXAMPLE_TOUR_STEPS.length + 10);
+		expect(useTourStore.getState().stepIndex).toBe(
+			EXAMPLE_TOUR_STEPS.length - 1,
+		);
+		useTourStore.getState().advance();
+		expect(useTourStore.getState().status).toBe("completed");
+	});
+
+	it("looks step ids up in the running track", () => {
+		useTourStore.getState().start("p1", "example");
+		useTourStore.getState().goToId("exampleMetrics");
+		expect(useTourStore.getState().stepIndex).toBe(
+			findStepIndex("exampleMetrics", "example"),
+		);
+		useTourStore.getState().goToId("collectionFill");
+		expect(useTourStore.getState().stepIndex).toBe(
+			findStepIndex("exampleMetrics", "example"),
+		);
+	});
+
+	it("offers the full tutorial after the example and clears the offer on start", () => {
+		useTourStore.getState().start("p1", "example");
+		useTourStore.getState().offerFullTour();
+		expect(useTourStore.getState()).toMatchObject({
+			status: "completed",
+			isFullTourOffered: true,
+		});
+
+		useTourStore.getState().start("p2");
+		expect(useTourStore.getState()).toMatchObject({
+			track: "full",
+			isFullTourOffered: false,
+		});
+	});
+
+	it("drops the offer when the user declines it", () => {
+		useTourStore.getState().offerFullTour();
+		useTourStore.getState().declineFullTour();
+		expect(useTourStore.getState().isFullTourOffered).toBe(false);
+	});
+});
+
+describe("tour progress per user", () => {
+	beforeEach(() => {
+		localStorage.clear();
+		bindTourStoreToUser(null);
+	});
+
+	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	it("loads nothing until a user is bound", async () => {
+		expect(useTourStore.getState().isReady).toBe(false);
+		bindTourStoreToUser("ana");
+		await settle();
+		expect(useTourStore.getState()).toMatchObject({ isReady: true, status: "idle" });
+	});
+
+	it("gives each user their own progress without overwriting the other's", async () => {
+		bindTourStoreToUser("ana");
+		await settle();
+		useTourStore.getState().start("ana-project", "example");
+		useTourStore.getState().advance();
+
+		bindTourStoreToUser("luis");
+		await settle();
+		expect(useTourStore.getState()).toMatchObject({
+			status: "idle",
+			projectId: null,
+			stepIndex: 0,
+		});
+
+		bindTourStoreToUser("ana");
+		await settle();
+		expect(useTourStore.getState()).toMatchObject({
+			status: "running",
+			track: "example",
+			stepIndex: 1,
+			projectId: "ana-project",
+		});
+	});
+
+	it("forgets the progress in memory when the user signs out", async () => {
+		bindTourStoreToUser("ana");
+		await settle();
+		useTourStore.getState().start("ana-project");
+
+		bindTourStoreToUser(null);
+		expect(useTourStore.getState()).toMatchObject({
+			status: "idle",
+			projectId: null,
+			isReady: false,
+		});
 	});
 });
 
@@ -221,6 +334,18 @@ describe("tour step conditions", () => {
 				firstNodeLabel: "users",
 			}),
 		).toBeNull();
+	});
+
+	it("advances the example switch step once another version is selected", () => {
+		const exampleCheck = (ctx: TourContext) =>
+			EXAMPLE_TOUR_STEPS[findStepIndex("exampleSwitch", "example")]?.check?.(
+				readTourSnapshot(),
+				ctx,
+			);
+		const ctx: TourContext = { baseline: readTourSnapshot() };
+		expect(exampleCheck(ctx)).toBe(false);
+		useSolutionStore.setState({ selectedVersionId: "v2" });
+		expect(exampleCheck(ctx)).toBe(true);
 	});
 
 	it("advances the rename step once the copy gets a new name", () => {

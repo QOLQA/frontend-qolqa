@@ -25,10 +25,16 @@ export function TourBanner({
 	const { t } = useTranslation();
 	const isMounted = useSyncExternalStore(subscribe, () => true, () => false);
 	const status = useTourStore((state) => state.status);
+	const isFullTourOffered = useTourStore((state) => state.isFullTourOffered);
+	const isReady = useTourStore((state) => state.isReady);
 	const [isCreating, setIsCreating] = useState(false);
 
+	// Wait for the user's saved progress: before it loads, "idle" is only the default.
 	const isVisible =
-		status === "idle" || (status === "dismissed" && !hasProjects);
+		isReady &&
+		(status === "idle" ||
+		(status === "dismissed" && !hasProjects) ||
+			(status === "completed" && isFullTourOffered));
 	if (!isMounted || !isVisible) return null;
 
 	const handleStart = async () => {
@@ -81,12 +87,16 @@ export function TourBanner({
 					<ArrowRight className="size-4" />
 				</Button>
 			</div>
-			{status === "idle" && (
+			{(status === "idle" || isFullTourOffered) && (
 				<Button
 					type="button"
 					variant="ghost"
 					size="icon"
-					onClick={() => useTourStore.getState().dismiss()}
+					onClick={() => {
+						const store = useTourStore.getState();
+						if (isFullTourOffered) store.declineFullTour();
+						else store.dismiss();
+					}}
 					aria-label={t("tour.ui.bannerDismiss")}
 					title={t("tour.ui.bannerDismiss")}
 					className="absolute right-3 top-3 size-8 cursor-pointer rounded-lg text-icon-muted hover:bg-primary-gray hover:text-icon-intense dark:hover:bg-gray"

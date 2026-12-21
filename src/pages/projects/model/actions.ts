@@ -11,6 +11,7 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { invalidTemplateSlugFailure, isTemplateSlug } from "@fsd/entities/template";
 import { serverFetchWithAuth } from "@fsd/shared/api/server";
 import {
 	failureFromResponse,
@@ -78,14 +79,24 @@ const blankIdFailure = (): ActionFailure => ({
 
 async function createSolutionOnBackend(
 	name: string,
+	template?: string,
 ): Promise<ActionResult<CreatedSolution>> {
 	const trimmed = name.trim();
 	if (!trimmed) return blankNameFailure();
 
+	const trimmedTemplate = template?.trim() ?? "";
+	if (trimmedTemplate && !isTemplateSlug(trimmedTemplate)) {
+		return invalidTemplateSlugFailure();
+	}
+
 	const response = await sendToBackend(SOLUTIONS_ENDPOINT, {
 		method: "POST",
 		headers: JSON_HEADERS,
-		body: JSON.stringify({ name: trimmed }),
+		body: JSON.stringify(
+			trimmedTemplate
+				? { name: trimmed, template: trimmedTemplate }
+				: { name: trimmed },
+		),
 	});
 	if (!response) return networkFailure();
 	if (!response.ok) {
@@ -99,11 +110,16 @@ async function createSolutionOnBackend(
 	return { ok: true, data: { _id: createdId } };
 }
 
-/** Creates a project; the page navigates to the returned id. */
+/**
+ * Creates a project; the page navigates to the returned id. Without a template
+ * slug the body stays `{ name }`, so normal creation is unchanged; a blank slug
+ * is treated as no template and an invalid one never reaches the backend.
+ */
 export async function createSolution(
 	name: string,
+	template?: string,
 ): Promise<ActionResult<CreatedSolution>> {
-	return createSolutionOnBackend(name);
+	return createSolutionOnBackend(name, template);
 }
 
 /** Creates the practice project; the tour only needs the new id. */

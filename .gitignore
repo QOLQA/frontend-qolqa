@@ -49,6 +49,8 @@ exploration_report.md
 .claude/
 .engram/
 
+# local design artifacts (not committed)
+design/
 
 openspec/
 skills-lock.json

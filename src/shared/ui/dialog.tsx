@@ -50,13 +50,16 @@ function DialogContent({
 	className,
 	children,
 	showCloseButton = true,
+	overlayClassName,
 	...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
 	showCloseButton?: boolean;
+	/** Extra classes for the backdrop, e.g. a stronger dim or a blur. */
+	overlayClassName?: string;
 }) {
 	return (
 		<DialogPortal data-slot="dialog-portal">
-			<DialogOverlay />
+			<DialogOverlay className={overlayClassName} />
 			<DialogPrimitive.Content
 				aria-describedby={props["aria-describedby"]}
 				data-slot="dialog-content"

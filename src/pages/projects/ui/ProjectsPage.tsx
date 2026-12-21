@@ -1,20 +1,26 @@
 "use client";
 
 import { Button } from "@fsd/shared/ui/button";
-import { Plus, LogOut } from "lucide-react";
+import { Plus, LogOut, Database } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthContext } from "@fsd/features/auth";
 import { Logo } from "@fsd/shared/ui/logo";
+import { cn } from "@fsd/shared/lib/classnames";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
 import {
   AddProjectModal,
+  CreateFromTemplateModal,
   EditProjectModal,
   DeleteProjectModal,
   useProjectsStore,
 } from "@fsd/features/project-management";
 import { SolutionCard, type SolutionListItem } from "@fsd/entities/solution";
-import { TourBanner } from "@fsd/features/onboarding-tour";
+import {
+  FirstVisitWelcome,
+  TourBanner,
+  useTourStore,
+} from "@fsd/features/onboarding-tour";
 import {
   createPracticeSolution,
   createSolution,
@@ -29,6 +35,8 @@ export function ProjectsPage({
 }) {
   const { t } = useTranslation();
   const [isAddProjectModalOpen, setIsAddProjectModalOpen] = useState(false);
+  const [isCreateFromTemplateModalOpen, setIsCreateFromTemplateModalOpen] =
+    useState(false);
   const [isEditProjectModalOpen, setIsEditProjectModalOpen] = useState(false);
   const [isDeleteProjectModalOpen, setIsDeleteProjectModalOpen] =
     useState(false);
@@ -47,6 +55,32 @@ export function ProjectsPage({
     if (!result.ok) return;
 
     router.push(`/projects/${result.data._id}/modeling`);
+  };
+
+  const isFirstVisit = initialSolutions.length === 0;
+
+  const handleCreateSolutionFromTemplate = async (
+    name: string,
+    templateSlug: string,
+  ) => {
+    const result = await createSolution(name, templateSlug);
+    if (!result.ok) return false;
+
+    setIsCreateFromTemplateModalOpen(false);
+    // A first project made from a template gets the short walkthrough, the
+    // same one the recommended example opens with.
+    if (isFirstVisit) {
+      useTourStore.getState().start(result.data._id, "example");
+    }
+    router.push(`/projects/${result.data._id}/modeling`);
+  };
+
+  const handleCreateExampleProject = async (
+    name: string,
+    templateSlug: string,
+  ) => {
+    const result = await createSolution(name, templateSlug);
+    return result.ok ? result.data._id : null;
   };
 
   const handleCreatePracticeProject = async (name: string) => {
@@ -100,15 +134,28 @@ export function ProjectsPage({
             logoClassName="text-blue w-36 h-16"
           />
           <div className="flex gap-[68px] items-center">
-            <Button
-              type="button"
-              onClick={() => {
-                setIsAddProjectModalOpen(true);
-              }}
-              className="text-white dark:text-white font-weight-900 cursor-pointer bg-black hover:bg-primary-gray"
-            >
-              <Plus /> {t("other.newProject")}
-            </Button>
+            <div className="flex gap-3 items-center">
+              <Button
+                type="button"
+                onClick={() => {
+                  setIsAddProjectModalOpen(true);
+                }}
+                className="text-white dark:text-white font-weight-900 cursor-pointer bg-black hover:bg-primary-gray"
+              >
+                <Plus /> {t("other.newProject")}
+              </Button>
+              <Button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={isCreateFromTemplateModalOpen}
+                onClick={() => {
+                  setIsCreateFromTemplateModalOpen(true);
+                }}
+                className="text-white dark:text-white font-weight-900 cursor-pointer border border-gray bg-transparent hover:bg-primary-gray"
+              >
+                <Database /> {t("projects.createWithTemplateButton")}
+              </Button>
+            </div>
             <div className="flex items-center gap-3">
               {user && (
                 <span className="text-white text-sm">{user.username}</span>
@@ -127,16 +174,32 @@ export function ProjectsPage({
       </header>
       <main className="bg-secondary-gray pb-36 min-h-[90vh]">
         <div className="max-w-[1330px] mx-auto">
-          <h1 className="text-center text-white text-h2">
+          {/* With no projects yet the welcome is the page: the list heading
+              stays only for screen readers. */}
+          <h1
+            className={cn(
+              "text-center text-white text-h2",
+              isFirstVisit && "sr-only",
+            )}
+          >
             {t("other.yourProjects")}
           </h1>
-          <hr className="mt-[33px] mb-20 border-gray" />
+          {!isFirstVisit && <hr className="mt-[33px] mb-20 border-gray" />}
 
-          <TourBanner
-            hasProjects={initialSolutions.length > 0}
-            onCreatePracticeProject={handleCreatePracticeProject}
-            onOpenProject={handleOpenSolution}
-          />
+          {isFirstVisit ? (
+            <FirstVisitWelcome
+              onCreateExampleProject={handleCreateExampleProject}
+              onCreatePracticeProject={handleCreatePracticeProject}
+              onOpenProject={handleOpenSolution}
+              onBrowseTemplates={() => setIsCreateFromTemplateModalOpen(true)}
+            />
+          ) : (
+            <TourBanner
+              hasProjects
+              onCreatePracticeProject={handleCreatePracticeProject}
+              onOpenProject={handleOpenSolution}
+            />
+          )}
 
           {isPending && (
             <div className="text-center text-white mb-4">
@@ -163,6 +226,14 @@ export function ProjectsPage({
           open={isAddProjectModalOpen}
           setOpen={setIsAddProjectModalOpen}
           onSubmit={handleAddSolution}
+        />
+      )}
+
+      {isCreateFromTemplateModalOpen && (
+        <CreateFromTemplateModal
+          open={isCreateFromTemplateModalOpen}
+          setOpen={setIsCreateFromTemplateModalOpen}
+          onSubmit={handleCreateSolutionFromTemplate}
         />
       )}
 

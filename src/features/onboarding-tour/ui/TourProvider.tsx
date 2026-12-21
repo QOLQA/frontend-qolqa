@@ -6,14 +6,18 @@ import { usePathname, useRouter } from "next/navigation";
 import { GraduationCap, Play } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "@fsd/shared/i18n/use-translation";
-import { TOUR_CHAPTERS } from "../model/tour-steps";
-import { useTourStore } from "../model/tour-store";
+import {
+	chapterProgress,
+	hasTourProgress,
+	TOUR_CHAPTERS,
+} from "../model/tour-steps";
+import { bindTourStoreToUser, useTourStore } from "../model/tour-store";
 import { tourRoutePath, useTourEngine } from "../model/use-tour-engine";
 import { TourCard } from "./TourCard";
 import { TourSpotlight } from "./TourSpotlight";
 
 const subscribe = () => () => {};
-const MODELING_PATH = /^\/projects\/([^/]+)\/modeling$/;
+const PROJECTS_PATH = "/projects";
 
 function TourPill({
 	label,
@@ -48,8 +52,13 @@ function useSettledFlag(value: boolean, delayMs: number) {
 	return value && settled;
 }
 
+type TourProviderProps = {
+	/** The signed-in user: each user keeps their own tutorial progress. */
+	userId: string | null;
+};
+
 /** Global host for the guided tutorial. Mount once in the root layout. */
-export function TourProvider() {
+export function TourProvider({ userId }: TourProviderProps) {
 	const { t } = useTranslation();
 	const router = useRouter();
 	const pathname = usePathname();
@@ -57,23 +66,20 @@ export function TourProvider() {
 	const status = useTourStore((state) => state.status);
 	const projectId = useTourStore((state) => state.projectId);
 	const engine = useTourEngine();
-	const { step, stepIndex, isActive, targetRect, container } = engine;
+	const { track, step, stepIndex, isActive, targetRect, container } = engine;
 	const isOffRoute = useSettledFlag(engine.isOffRoute, 1000);
 
-	// First visit to a project: offer the tutorial.
 	useEffect(() => {
-		const match = pathname?.match(MODELING_PATH);
-		if (status === "idle" && match?.[1]) {
-			useTourStore.getState().start(match[1]);
-		}
-	}, [pathname, status]);
+		bindTourStoreToUser(userId);
+	}, [userId]);
 
-	// Celebrate each completed chapter.
+	// Celebrate each completed chapter of the long tutorial (the example's
+	// chapters are one or two steps each, so a toast per chapter would be noise).
 	const previousChapter = useRef(step.chapter);
 	useEffect(() => {
 		const finished = previousChapter.current;
 		previousChapter.current = step.chapter;
-		if (!isActive || step.chapter <= finished) return;
+		if (!isActive || track !== "full" || step.chapter <= finished) return;
 		const chapterKey = TOUR_CHAPTERS[finished - 1];
 		if (chapterKey) {
 			toast.success(
@@ -83,7 +89,7 @@ export function TourProvider() {
 				),
 			);
 		}
-	}, [isActive, step.chapter, t]);
+	}, [isActive, track, step.chapter, t]);
 
 	// Esc minimizes the tour when no dialog is open (dialogs handle Esc themselves).
 	useEffect(() => {
@@ -108,10 +114,24 @@ export function TourProvider() {
 		);
 	}
 
-	if (isOffRoute && projectId && pathname?.startsWith("/projects")) {
+	// Only a tour the user really began can be continued: a welcome card left
+	// unanswered is not progress.
+	if (
+		isOffRoute &&
+		projectId &&
+		pathname?.startsWith("/projects") &&
+		hasTourProgress(track, stepIndex)
+	) {
+		const { chapter, total } = chapterProgress(track, step);
 		return createPortal(
 			<TourPill
-				label={t("tour.ui.continueInProject")}
+				label={t(
+					track === "example"
+						? "tour.ui.continueExample"
+						: "tour.ui.continueInProject",
+				)
+					.replace("{current}", String(chapter))
+					.replace("{total}", String(total))}
 				onClick={() => {
 					store.resume();
 					router.push(tourRoutePath(projectId, step.route));
@@ -136,6 +156,7 @@ export function TourProvider() {
 				/>
 			)}
 			<TourCard
+				track={track}
 				step={step}
 				stepIndex={stepIndex}
 				targetRect={hasTarget ? targetRect : null}
@@ -147,8 +168,22 @@ export function TourProvider() {
 				onFinish={store.complete}
 				onRestart={() => {
 					if (!projectId) return;
-					store.start(projectId);
+					store.start(projectId, track);
 					router.push(tourRoutePath(projectId));
+				}}
+				exampleFinish={{
+					onKeepExploring: () => {
+						store.complete();
+						if (projectId) router.push(tourRoutePath(projectId));
+					},
+					onCreateOwnProject: () => {
+						store.complete();
+						router.push(PROJECTS_PATH);
+					},
+					onLearnFromScratch: () => {
+						store.offerFullTour();
+						router.push(PROJECTS_PATH);
+					},
 				}}
 			/>
 		</>,

@@ -58,6 +58,80 @@ describe("projects server actions", () => {
 			expect(mockRevalidatePath).toHaveBeenCalledWith("/projects");
 		});
 
+		it("sends the trimmed template slug next to the name", async () => {
+			mockServerFetchWithAuth.mockResolvedValueOnce(
+				jsonResponse(201, { _id: "sol-tpl", name: "Mi tienda" }),
+			);
+
+			const result = await createSolution("  Mi tienda  ", "  ecommerce  ");
+
+			expect(result).toEqual({ ok: true, data: { _id: "sol-tpl" } });
+			expect(mockServerFetchWithAuth).toHaveBeenCalledTimes(1);
+			const [endpoint, init] = callOf();
+			expect(endpoint).toBe("/solutions");
+			expect(init.method).toBe("POST");
+			expect(JSON.parse(init.body as string)).toEqual({
+				name: "Mi tienda",
+				template: "ecommerce",
+			});
+			expect(mockRevalidatePath).toHaveBeenCalledWith("/projects");
+		});
+
+		it("keeps the body without a template key when the template is blank", async () => {
+			mockServerFetchWithAuth.mockResolvedValueOnce(
+				jsonResponse(201, { _id: "sol-plain" }),
+			);
+
+			await expect(createSolution("Atlas", "   ")).resolves.toEqual({
+				ok: true,
+				data: { _id: "sol-plain" },
+			});
+
+			const [, init] = callOf();
+			expect(Object.keys(JSON.parse(init.body as string))).toEqual(["name"]);
+		});
+
+		it.each([
+			"Ecommerce",
+			"e commerce",
+			"ecommerce_simple",
+			"ecommerce/1",
+			"ñandú",
+		])(
+			"rejects the invalid template slug %s without calling the backend",
+			async (template) => {
+				const result = await createSolution("Atlas", template);
+
+				expect(result).toEqual({
+					ok: false,
+					status: 400,
+					detail: "El identificador de la plantilla no es válido",
+				});
+				expect(mockServerFetchWithAuth).not.toHaveBeenCalled();
+				expect(mockRevalidatePath).not.toHaveBeenCalled();
+			},
+		);
+
+		it("returns a template not found failure from the backend", async () => {
+			mockServerFetchWithAuth.mockResolvedValueOnce(
+				jsonResponse(404, { detail: "Template does not exists" }),
+			);
+
+			const result = await createSolution("Atlas", "unknown");
+
+			expect(result).toEqual({
+				ok: false,
+				status: 404,
+				detail: "Template does not exists",
+			});
+			const [, init] = callOf();
+			expect(JSON.parse(init.body as string)).toEqual({
+				name: "Atlas",
+				template: "unknown",
+			});
+			expect(mockRevalidatePath).not.toHaveBeenCalled();
+		});
+
 		it("returns a typed failure for a blank name without calling the backend", async () => {
 			const result = await createSolution("   ");
 
@@ -121,6 +195,19 @@ describe("projects server actions", () => {
 				data: "sol-practice",
 			});
 			expect(mockRevalidatePath).toHaveBeenCalledWith("/projects");
+		});
+
+		it("keeps posting only the name", async () => {
+			mockServerFetchWithAuth.mockResolvedValueOnce(
+				jsonResponse(201, { _id: "sol-practice" }),
+			);
+
+			await createPracticeSolution("Practice");
+
+			const [endpoint, init] = callOf();
+			expect(endpoint).toBe("/solutions");
+			expect(init.method).toBe("POST");
+			expect(JSON.parse(init.body as string)).toEqual({ name: "Practice" });
 		});
 
 		it("propagates the failure result", async () => {

@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 import { DropdownProvider } from "@fsd/shared/lib/dropdown-context";
-import { AuthProvider, GoogleProvider } from "@fsd/app/providers";
+import {
+	AuthProvider,
+	GoogleProvider,
+	UserTourProvider,
+} from "@fsd/app/providers";
 import { Toaster } from "@fsd/shared/ui/sonner";
-import { TourProvider } from "@fsd/features/onboarding-tour";
 
 export const metadata: Metadata = {
 	title: "DBCapibara - Database Modeling Tool",
@@ -29,7 +32,7 @@ export default function RootLayout({
 						<GoogleProvider>
 							<DropdownProvider>
 								{children}
-								<TourProvider />
+								<UserTourProvider />
 							</DropdownProvider>
 						</GoogleProvider>
 					</AuthProvider>
